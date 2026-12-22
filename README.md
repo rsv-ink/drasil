@@ -191,8 +191,10 @@ O cliente escolhe o parser pelo **caminho** da URL:
 
 - Um padrão é feito de segmentos literais (`sellers`) e parâmetros (`:id`, exatamente um
   segmento). `sellers/:id/balances` casa com `/v1/sellers/1/balances`.
-- O padrão casa em qualquer profundidade (a `base_url` costuma ter prefixo) e por prefixo:
-  `sellers/:id` também casa com `/v1/sellers/1/balances`.
+- O padrão é relativo à `base_url` e casa por prefixo: com `base_url` terminando em `/v1`,
+  `sellers/:id` casa com `/v1/sellers/1` e com `/v1/sellers/1/balances`, mas não com
+  `/v1/merchants/sellers/charges`. Um id igual ao nome de outro recurso não troca o parser.
+  (No `Drasil.configure` legado o padrão continua casando em qualquer profundidade.)
 - Quando mais de um padrão casa, ganha o mais específico (mais segmentos, depois menos
   parâmetros), independente da ordem de registro.
 - Sem padrão que case, vale o `default_parser`. Sem ele, `Drasil::ParserNotFoundError`.

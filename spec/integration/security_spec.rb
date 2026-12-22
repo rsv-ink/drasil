@@ -142,6 +142,24 @@ RSpec.describe 'Security' do
     end
   end
 
+  describe 'parser routing' do
+    let(:seller_parser) { Class.new(Drasil::Parser) { def parse = [{ parser: 'seller' }, {}] } }
+    let(:default_parser) { Class.new(Drasil::Parser) { def parse = [{ parser: 'default' }, {}] } }
+
+    it 'is not chosen by an id that equals the literal of another route' do
+      client = Drasil::Client.new(base_url: 'https://r.example.com/v1/sellers?x=1', default_parser: default_parser,
+                                  parsers: { 'sellers/:id' => seller_parser })
+      base = 'https://r.example.com/v1/sellers'
+
+      expect(client.find_parser("#{base}/sellers/1")).to be(seller_parser)
+      expect(client.find_parser("#{base}/sellers/1/balances?page=2")).to be(seller_parser)
+      expect(client.find_parser("#{base}/merchants/sellers/charges")).to be(default_parser)
+      expect(client.find_parser("#{base}/charges/sellers/9")).to be(default_parser)
+      expect(client.find_parser("#{base}/sellersx/1")).to be(default_parser)
+      expect(client.find_parser('https://r.example.com/v1/sellers')).to be(default_parser)
+    end
+  end
+
   describe 'HTTP method' do
     it 'refuses anything that is not an HTTP verb' do
       expect { TestApi::User.request(:instance_eval, 'users') }.to raise_error(ArgumentError, /Unsupported HTTP method/)

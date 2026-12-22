@@ -129,6 +129,9 @@ Resultado da auditoria de segurança feita antes do lançamento.
 - O JSON das respostas passa a ser decodificado sempre pela biblioteca padrão, com limite de
   100 níveis. Com outro decodificador carregado na aplicação (Oj, por exemplo), um corpo
   pequeno e muito aninhado levantava `SystemStackError`, que escapa de `rescue StandardError`.
+- Num cliente, os padrões de parser casam a partir do fim do caminho da `base_url`, e não em
+  qualquer profundidade: um id igual ao nome de outro recurso (`merchants/sellers/charges`)
+  não escolhe mais o parser desse recurso.
 - Uma chave `drasil_client` na resposta da API não alcança mais a ligação da classe.
 - O gerador não segue link simbólico nem sobrescreve arquivo no destino.
 - As instruções de instalação declaram a origem git e uma tag; os gemspecs restringem o host

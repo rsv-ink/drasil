@@ -4,8 +4,10 @@ module Drasil
   # Padrão de caminho usado para escolher o parser de uma resposta.
   #
   # Um padrão é uma sequência de segmentos: literais (`sellers`) ou parâmetros
-  # (`:id`, que vale por exatamente um segmento). Ele casa quando seus segmentos
-  # aparecem, em ordem e contíguos, no caminho da URL - em qualquer profundidade,
+  # (`:id`, que vale por exatamente um segmento). Num cliente, ele casa a partir
+  # do fim do caminho da base_url (`match_start?`). Na configuração global
+  # legada, casa quando seus segmentos aparecem, em ordem e contíguos, no
+  # caminho da URL - em qualquer profundidade (`match_path?`),
   # porque a base_url costuma ter prefixo (`/v1/marketplaces/abc/...`):
   #
   #   sellers/:id            casa /v1/sellers/1 e /v1/sellers/1/balances
@@ -41,6 +43,7 @@ module Drasil
 
       @key = segments.map { |segment| segment.match?(PARAM) ? ':' : segment }.join('/').freeze
       @regex = %r{(?:\A|/)#{body}(?=/|\z)}
+      @anchored = %r{\A/?#{body}(?=/|\z)}
       # Menor ganha: mais segmentos, depois menos parâmetros.
       @specificity = [-segments.size, params].freeze
     end
@@ -51,6 +54,13 @@ module Drasil
 
     def match_path?(path)
       @regex.match?(path)
+    end
+
+    # Casa só a partir do início do caminho (já sem o prefixo da base_url). Assim
+    # um valor de parâmetro igual ao literal de outra rota (`merchants/sellers/...`)
+    # não escolhe o parser dela.
+    def match_start?(path)
+      @anchored.match?(path)
     end
   end
 end

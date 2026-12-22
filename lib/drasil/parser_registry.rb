@@ -11,7 +11,11 @@ module Drasil
 
     attr_reader :default
 
-    def initialize
+    # @param base_path [String, nil] caminho da base_url do cliente. Com ele, os
+    #   padrões casam a partir do fim desse prefixo; sem ele (configuração global
+    #   legada), em qualquer profundidade do caminho, como na v1.x.
+    def initialize(base_path: nil)
+      @base_path = base_path&.chomp('/')
       @routes = [].freeze
       @default = nil
       @lock = Mutex.new
@@ -45,7 +49,12 @@ module Drasil
 
     def find(url)
       path = UrlPattern.path_of(url)
-      route = @routes.find { |candidate| candidate.pattern.match_path?(path) }
+      route = if @base_path
+                relative = relative_path(path)
+                @routes.find { |candidate| candidate.pattern.match_start?(relative) }
+              else
+                @routes.find { |candidate| candidate.pattern.match_path?(path) }
+              end
 
       # A mensagem leva só o caminho: query string pode carregar credencial.
       route&.parser || @default || raise(ParserNotFoundError, "No parser found for path: #{path}")
@@ -64,6 +73,13 @@ module Drasil
     end
 
     private
+
+    def relative_path(path)
+      return path if @base_path.empty?
+      return path unless path == @base_path || path.start_with?("#{@base_path}/")
+
+      path.delete_prefix(@base_path)
+    end
 
     def ensure_parser!(parser_class)
       raise ArgumentError, 'Parser cannot be nil' if parser_class.nil?

@@ -58,7 +58,7 @@ module Drasil
       @base_url = base_url.to_s.dup.freeze
       @page_query_name = page_query_name
       @per_page_query_name = per_page_query_name
-      @registry = ParserRegistry.new
+      @registry = ParserRegistry.new(base_path: UrlPattern.path_of(@base_url))
       @registry.default = default_parser
       @middlewares = middlewares.dup
       parsers.each { |path, parser_class| add_parser(path, parser_class) }

@@ -9,9 +9,9 @@ module Drasil
   # status or with a message instead of a resource.
   #
   # @example A custom action
-  #   class Subscription < Drasil::Base
+  #   class Loan < Drasil::Base
   #     def self.suspend(id)
-  #       result = request(:post, "subscriptions/#{id}/suspend")
+  #       result = request(:post, "loans/#{id}/suspend")
   #       result.data ? new_instance_from_result(result) : result.metadata[:message]
   #     end
   #   end

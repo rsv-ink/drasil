@@ -14,7 +14,7 @@ RSpec.describe Drasil::Config do
   describe "#add_parser" do
     context "when params are valid" do
       it "returns true" do
-        path = "/sellers/:id"
+        path = "/authors/:id"
         parser = ConfigTestParser
 
         result = Drasil::Config.add_parser(path, parser)
@@ -36,7 +36,7 @@ RSpec.describe Drasil::Config do
       context "when parser is invalid" do
         context "when parser is nil" do
           it "raises ArgumentError" do
-            path = "/sellers/:id"
+            path = "/authors/:id"
             parser = nil
 
             expect { Drasil::Config.add_parser(path, parser) }.to raise_error(ArgumentError)
@@ -45,7 +45,7 @@ RSpec.describe Drasil::Config do
 
         context "when parser is not a Parser" do
           it "raises ArgumentError" do
-            path = "/sellers/:id"
+            path = "/authors/:id"
             parser = InvalidParser
 
             expect { Drasil::Config.add_parser(path, parser) }.to raise_error(ArgumentError)
@@ -60,9 +60,9 @@ RSpec.describe Drasil::Config do
       it "retuns data and metadata" do
         # Clear parsers before test
         Drasil::Config.instance_variable_set(:@parsers, {})
-        Drasil::Config.add_parser "/sellers/:id", ConfigTestParser
+        Drasil::Config.add_parser "/authors/:id", ConfigTestParser
 
-        url_pattern = "/sellers/1234"
+        url_pattern = "/authors/1234"
         response = {
           id: 1234,
           first_name: "John",

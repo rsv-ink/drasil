@@ -53,13 +53,13 @@ RSpec.describe 'Security' do
     it 'still sends relative paths, colons, absolute paths and queries with spaces' do
       stub_request(:any, %r{\Ahttps://api\.example\.com/}).to_return(json(data: {}))
 
-      TestApi::User.request(:post, 'sellers/1/policy', {})
+      TestApi::User.request(:post, 'authors/1/policy', {})
       TestApi::User.request(:post, 'service:search', {})
       TestApi::User.request(:get, 'search', q: 'a b')
       TestApi::User.request(:get, '/abs')
       TestApi::User.request(:get, 'HTTPS://API.EXAMPLE.COM/v1/users')
 
-      expect(a_request(:post, api('/sellers/1/policy'))).to have_been_made
+      expect(a_request(:post, api('/authors/1/policy'))).to have_been_made
       expect(a_request(:post, api('/service:search'))).to have_been_made
       expect(a_request(:get, api('/search?q=a%20b'))).to have_been_made
       expect(a_request(:get, 'https://api.example.com/abs')).to have_been_made
@@ -143,20 +143,20 @@ RSpec.describe 'Security' do
   end
 
   describe 'parser routing' do
-    let(:seller_parser) { Class.new(Drasil::Parser) { def parse = [{ parser: 'seller' }, {}] } }
+    let(:author_parser) { Class.new(Drasil::Parser) { def parse = [{ parser: 'author' }, {}] } }
     let(:default_parser) { Class.new(Drasil::Parser) { def parse = [{ parser: 'default' }, {}] } }
 
     it 'is not chosen by an id that equals the literal of another route' do
-      client = Drasil::Client.new(base_url: 'https://r.example.com/v1/sellers?x=1', default_parser: default_parser,
-                                  parsers: { 'sellers/:id' => seller_parser })
-      base = 'https://r.example.com/v1/sellers'
+      client = Drasil::Client.new(base_url: 'https://r.example.com/v1/authors?x=1', default_parser: default_parser,
+                                  parsers: { 'authors/:id' => author_parser })
+      base = 'https://r.example.com/v1/authors'
 
-      expect(client.find_parser("#{base}/sellers/1")).to be(seller_parser)
-      expect(client.find_parser("#{base}/sellers/1/balances?page=2")).to be(seller_parser)
-      expect(client.find_parser("#{base}/merchants/sellers/charges")).to be(default_parser)
-      expect(client.find_parser("#{base}/charges/sellers/9")).to be(default_parser)
-      expect(client.find_parser("#{base}/sellersx/1")).to be(default_parser)
-      expect(client.find_parser('https://r.example.com/v1/sellers')).to be(default_parser)
+      expect(client.find_parser("#{base}/authors/1")).to be(author_parser)
+      expect(client.find_parser("#{base}/authors/1/books?page=2")).to be(author_parser)
+      expect(client.find_parser("#{base}/publishers/authors/reviews")).to be(default_parser)
+      expect(client.find_parser("#{base}/reviews/authors/9")).to be(default_parser)
+      expect(client.find_parser("#{base}/authorsx/1")).to be(default_parser)
+      expect(client.find_parser('https://r.example.com/v1/authors')).to be(default_parser)
     end
   end
 
@@ -201,7 +201,7 @@ RSpec.describe 'Security' do
 
         expect do
           TestApi::CLIENT.with_headers('X-Api-Key' => 'k3y') do
-            TestApi::User.request(:post, 'users?token=s3cret', card: 's3cret')
+            TestApi::User.request(:post, 'users?token=s3cret', pin: 's3cret')
           end
         end.to raise_error(Drasil::Failure) { |error|
           expect(error.message).to eq("the server responded with status #{status} for POST #{api('/users')}")
@@ -227,7 +227,7 @@ RSpec.describe 'Security' do
     end
 
     it 'does not quote the response body in a parsing error' do
-      stub_request(:get, api('/users/1')).to_return(status: 200, body: '{"card":"s3cret"')
+      stub_request(:get, api('/users/1')).to_return(status: 200, body: '{"pin":"s3cret"')
 
       expect { TestApi::User.find(1) }
         .to raise_error(Drasil::ParsingError, 'the response body is not valid JSON')

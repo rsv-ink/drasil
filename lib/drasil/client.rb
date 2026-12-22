@@ -5,17 +5,17 @@ module Drasil
   #
   # Crie um por API e ligue a ele a classe-base dos resources:
   #
-  #   PAYMENTS = Drasil::Client.new(
-  #     name: :payments,
+  #   LIBRARY = Drasil::Client.new(
+  #     name: :library,
   #     base_url: "https://api.example.com/v1",
   #     headers: { "Authorization" => token },
   #     open_timeout: 5,
   #     timeout: 20,
-  #     default_parser: Payments::Parsers::DefaultParser
+  #     default_parser: Library::Parsers::DefaultParser
   #   )
   #
-  #   class Payments::Base < Drasil::Base
-  #     self.drasil_client = PAYMENTS
+  #   class Library::Base < Drasil::Base
+  #     self.drasil_client = LIBRARY
   #   end
   #
   # A conexão é montada no `new` e não muda depois. Parsers podem ser
@@ -107,7 +107,7 @@ module Drasil
     # do cliente. Uma relação lazy carregada depois do bloco sai sem eles:
     # carregue-a dentro do bloco (`to_a`).
     #
-    #   client.with_headers("Idempotency-Key" => key) { Charge.create(...) }
+    #   client.with_headers("Idempotency-Key" => key) { Review.create(...) }
     def with_headers(headers, &block)
       RequestHeaders.with(@connection, headers, &block)
     end

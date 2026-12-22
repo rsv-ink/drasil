@@ -14,7 +14,7 @@ Bundler::Audit::Task.new
 namespace :spec do
   desc 'Roda a suite do exemplo contra este checkout da gem'
   task :example do
-    Dir.chdir('examples/payments_api_client') do
+    Dir.chdir('examples/library_api_client') do
       # Usa o Gemfile em vigor (o do CI pode ser o de gemfiles/), nunca o do exemplo.
       gemfile = ENV.fetch('BUNDLE_GEMFILE', File.expand_path('Gemfile', __dir__))
       sh({ 'BUNDLE_GEMFILE' => File.expand_path(gemfile, __dir__) }, 'bundle exec rspec')

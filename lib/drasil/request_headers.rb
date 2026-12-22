@@ -11,7 +11,7 @@ module Drasil
   #
   # @example
   #   client.with_headers("Idempotency-Key" => key) do
-  #     Seller.create(name: "Ana")
+  #     Author.create(name: "Ana")
   #   end
   module RequestHeaders
     STORE_KEY = :drasil_request_headers

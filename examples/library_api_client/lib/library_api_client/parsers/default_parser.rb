@@ -1,4 +1,4 @@
-module PaymentsApiClient
+module LibraryApiClient
   module Parsers
     class DefaultParser < Drasil::Parser
       def parse

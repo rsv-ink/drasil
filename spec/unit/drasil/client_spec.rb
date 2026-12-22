@@ -15,15 +15,15 @@ RSpec.describe Drasil::Client do
   end
 
   it 'registers parsers from the hash, from the block and afterwards' do
-    client = described_class.new(base_url: 'https://x.example.com', parsers: { 'sellers' => parser }) do |c|
-      c.add_parser('buyers', other_parser)
+    client = described_class.new(base_url: 'https://x.example.com', parsers: { 'authors' => parser }) do |c|
+      c.add_parser('readers', other_parser)
     end
-    client.add_parser('sellers/:id', other_parser)
+    client.add_parser('authors/:id', other_parser)
 
-    expect(client.find_parser('https://x.example.com/sellers')).to be(parser)
-    expect(client.find_parser('https://x.example.com/buyers')).to be(other_parser)
-    expect(client.find_parser('https://x.example.com/sellers/1')).to be(other_parser)
-    expect(client.parsers.keys).to eq(%w[sellers buyers sellers/:id])
+    expect(client.find_parser('https://x.example.com/authors')).to be(parser)
+    expect(client.find_parser('https://x.example.com/readers')).to be(other_parser)
+    expect(client.find_parser('https://x.example.com/authors/1')).to be(other_parser)
+    expect(client.parsers.keys).to eq(%w[authors readers authors/:id])
   end
 
   it 'uses default_parser for everything else' do
@@ -74,18 +74,18 @@ RSpec.describe Drasil::Client do
   describe '#inspect and #as_json' do
     let(:client) do
       described_class.new(
-        name: :payments,
+        name: :library,
         base_url: 'https://x.example.com/v1?api_key=k3y@host',
         headers: { 'Authorization' => 'Bearer s3cret' }
       )
     end
 
     it 'shows name and base_url, and never headers or the query string' do
-      expect(client.inspect).to eq('#<Drasil::Client name=:payments base_url="https://x.example.com/v1">')
+      expect(client.inspect).to eq('#<Drasil::Client name=:library base_url="https://x.example.com/v1">')
     end
 
     it 'serializes to the same two fields' do
-      expect(client.to_json).to eq('{"name":"payments","base_url":"https://x.example.com/v1"}')
+      expect(client.to_json).to eq('{"name":"library","base_url":"https://x.example.com/v1"}')
     end
   end
 end

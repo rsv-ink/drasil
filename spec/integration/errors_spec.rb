@@ -40,8 +40,8 @@ RSpec.describe 'Errors' do
     end
 
     it 'is the JSON body with symbolized keys' do
-      expect(error_for({ error: { category: 'expired_card_error' } }.to_json).body)
-        .to eq(error: { category: 'expired_card_error' })
+      expect(error_for({ error: { category: 'expired_token_error' } }.to_json).body)
+        .to eq(error: { category: 'expired_token_error' })
     end
 
     it 'is the raw string when the body is not JSON' do

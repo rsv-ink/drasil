@@ -27,7 +27,7 @@ abaixo mudaram.
    `Faraday::Error`. Troque `rescue Spyke::ConnectionError` por essas classes. O
    `with_fallback` do Spyke continua funcionando.
 3. **O parser mais específico ganha, também no `Drasil.configure`.** Antes ganhava o primeiro
-   padrão registrado que casasse. Com `sellers/:id/balances` e `sellers/:id/balances/history`
+   padrão registrado que casasse. Com `authors/:id/books` e `authors/:id/books/history`
    registrados nessa ordem, a URL de `history` ia para o parser do primeiro; agora vai para o
    seu. Se você tem dois padrões que casam com a mesma URL, confira o resultado.
 4. **Padrões de parser são segmentos inteiros.** `/users` não combina mais com
@@ -133,7 +133,7 @@ Resultado da auditoria de segurança feita antes do lançamento.
   100 níveis. Com outro decodificador carregado na aplicação (Oj, por exemplo), um corpo
   pequeno e muito aninhado levantava `SystemStackError`, que escapa de `rescue StandardError`.
 - Num cliente, os padrões de parser casam a partir do fim do caminho da `base_url`, e não em
-  qualquer profundidade: um id igual ao nome de outro recurso (`merchants/sellers/charges`)
+  qualquer profundidade: um id igual ao nome de outro recurso (`publishers/authors/reviews`)
   não escolhe mais o parser desse recurso.
 - Uma chave `drasil_client` na resposta da API não alcança mais a ligação da classe.
 - O gerador não segue link simbólico nem sobrescreve arquivo no destino.
@@ -151,7 +151,7 @@ Resultado da auditoria de segurança feita antes do lançamento.
 - Registrar o mesmo caminho com um parser diferente levanta `ArgumentError`, em vez de
   substituir o anterior em silêncio.
 - Padrões de URL são compilados uma vez, no registro, e não a cada resposta.
-- O exemplo em `examples/` foi renomeado para `payments_api_client` e migrado para a API v2.
+- O exemplo em `examples/` foi renomeado para `library_api_client` e migrado para a API v2.
 
 ### Descontinuado
 

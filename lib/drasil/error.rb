@@ -9,7 +9,7 @@ module Drasil
   #
   # @example Rescue anything Drasil raises
   #   begin
-  #     client.sellers.find("123")
+  #     client.authors.find("123")
   #   rescue Drasil::Failure => e
   #     logger.error(e.message)
   #   end
@@ -40,7 +40,7 @@ module Drasil
   # @example
   #   rescue Drasil::ClientError => e
   #     e.response_status #=> 402
-  #     e.body   #=> { error: { category: "expired_card_error" } }
+  #     e.body   #=> { error: { category: "expired_token_error" } }
   module ResponseDetails
     # The response body parsed as JSON with symbolized keys
     #

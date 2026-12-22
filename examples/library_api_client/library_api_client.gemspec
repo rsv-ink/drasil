@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
-require_relative "lib/payments_api_client/version"
+require_relative "lib/library_api_client/version"
 
 Gem::Specification.new do |spec|
-  spec.name = "payments_api_client"
-  spec.version = PaymentsApiClient::VERSION
-  spec.authors = ["Lucas Sousa", "João Alves"]
-  spec.email = ["joao.alves@reserva.ink"]
+  spec.name = "library_api_client"
+  spec.version = LibraryApiClient::VERSION
+  spec.authors = ["Drasil contributors"]
 
-  spec.summary = "Payments API Client"
+  spec.summary = "Library API Client"
 
   # Specify which files should be added to the gem when it is released.
   # The `git ls-files -z` loads the files in the RubyGem that have been added into git.

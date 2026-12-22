@@ -8,7 +8,7 @@ module Drasil
   # isolated configurations and connections.
   #
   # @example Basic resource
-  #   class Seller < Drasil::Base
+  #   class Author < Drasil::Base
   #     attributes :id, :name, :email
   #   end
   #
@@ -95,14 +95,14 @@ module Drasil
       #   path that resolves to another scheme, host or port, or that has a `.`
       #   or `..` segment, raises Drasil::Error before anything is sent. Values
       #   interpolated into it are not encoded: use
-      #   `Spyke::Path.new("sellers/:id/policy", id: id)` or
+      #   `Spyke::Path.new("authors/:id/policy", id: id)` or
       #   `ERB::Util.url_encode(id)` for anything that is not a literal.
       # @param params [Hash] Query params for GET, body otherwise
       # @return [Drasil::Result]
       #
       # @example
-      #   path = Spyke::Path.new("sellers/:id/receiving_policy", id: id)
-      #   result = Seller.request(:post, path, data)
+      #   path = Spyke::Path.new("authors/:id/preferences", id: id)
+      #   result = Author.request(:post, path, data)
       #   result.status #=> 200
       #   result.data   #=> { id: "...", ... }
       def request(method, path, params = {})
@@ -143,7 +143,7 @@ module Drasil
       # @return [Object] The block's return value
       #
       # @example
-      #   Seller.with_headers("Idempotency-Key" => key) { Seller.create(attrs) }
+      #   Author.with_headers("Idempotency-Key" => key) { Author.create(attrs) }
       def with_headers(headers, &block)
         RequestHeaders.with(connection, headers, &block)
       end

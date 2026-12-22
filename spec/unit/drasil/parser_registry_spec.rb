@@ -10,61 +10,61 @@ RSpec.describe Drasil::ParserRegistry do
   end
 
   it 'prefers more segments, whatever the registration order' do
-    registry.add('sellers', parsers[:list])
-    registry.add('sellers/:id/balances', parsers[:balances])
-    registry.add('sellers/:id/balances/history', parsers[:history])
-    registry.add('sellers/:id', parsers[:one])
+    registry.add('authors', parsers[:list])
+    registry.add('authors/:id/books', parsers[:books])
+    registry.add('authors/:id/books/history', parsers[:history])
+    registry.add('authors/:id', parsers[:one])
 
-    expect(registry.find(url('sellers'))).to be(parsers[:list])
-    expect(registry.find(url('sellers/1'))).to be(parsers[:one])
-    expect(registry.find(url('sellers/1/balances'))).to be(parsers[:balances])
-    expect(registry.find(url('sellers/1/balances/history'))).to be(parsers[:history])
+    expect(registry.find(url('authors'))).to be(parsers[:list])
+    expect(registry.find(url('authors/1'))).to be(parsers[:one])
+    expect(registry.find(url('authors/1/books'))).to be(parsers[:books])
+    expect(registry.find(url('authors/1/books/history'))).to be(parsers[:history])
   end
 
   it 'prefers a literal segment over a parameter' do
-    registry.add('sellers/:id', parsers[:one])
-    registry.add('sellers/search', parsers[:search])
+    registry.add('authors/:id', parsers[:one])
+    registry.add('authors/search', parsers[:search])
 
-    expect(registry.find(url('sellers/search'))).to be(parsers[:search])
-    expect(registry.find(url('sellers/9'))).to be(parsers[:one])
+    expect(registry.find(url('authors/search'))).to be(parsers[:search])
+    expect(registry.find(url('authors/9'))).to be(parsers[:one])
   end
 
   it 'keeps registration order on a tie' do
-    registry.add('sellers/:id', parsers[:first])
-    registry.add('buyers/:id', parsers[:second])
+    registry.add('authors/:id', parsers[:first])
+    registry.add('readers/:id', parsers[:second])
 
-    expect(registry.find(url('sellers/1/buyers/2'))).to be(parsers[:first])
+    expect(registry.find(url('authors/1/readers/2'))).to be(parsers[:first])
   end
 
   it 'falls back to the default parser, and raises without one' do
-    registry.add('sellers', parsers[:list])
+    registry.add('authors', parsers[:list])
 
-    expect { registry.find(url('buyers')) }.to raise_error(Drasil::ParserNotFoundError)
+    expect { registry.find(url('readers')) }.to raise_error(Drasil::ParserNotFoundError)
 
     registry.default = parsers[:default]
-    expect(registry.find(url('buyers'))).to be(parsers[:default])
-    expect(registry.find(url('sellers'))).to be(parsers[:list])
+    expect(registry.find(url('readers'))).to be(parsers[:default])
+    expect(registry.find(url('authors'))).to be(parsers[:list])
   end
 
   it 'refuses to replace a parser silently, and treats :names as the same path' do
-    registry.add('sellers/:id', parsers[:one])
+    registry.add('authors/:id', parsers[:one])
 
-    expect(registry.add('/sellers/:seller_id', parsers[:one])).to be(true)
-    expect { registry.add('sellers/:seller_id', parsers[:other]) }
+    expect(registry.add('/authors/:author_id', parsers[:one])).to be(true)
+    expect { registry.add('authors/:author_id', parsers[:other]) }
       .to raise_error(ArgumentError, /already handled/)
   end
 
   it 'only accepts Drasil::Parser subclasses' do
-    expect { registry.add('sellers', nil) }.to raise_error(ArgumentError, /nil/)
-    expect { registry.add('sellers', String) }.to raise_error(ArgumentError, /not a parser/)
+    expect { registry.add('authors', nil) }.to raise_error(ArgumentError, /nil/)
+    expect { registry.add('authors', String) }.to raise_error(ArgumentError, /not a parser/)
     expect { registry.default = String }.to raise_error(ArgumentError, /not a parser/)
   end
 
   it 'lists parsers in registration order' do
-    registry.add('sellers/:id', parsers[:one])
-    registry.add('sellers', parsers[:list])
+    registry.add('authors/:id', parsers[:one])
+    registry.add('authors', parsers[:list])
 
-    expect(registry.to_h).to eq('sellers/:id' => parsers[:one], 'sellers' => parsers[:list])
+    expect(registry.to_h).to eq('authors/:id' => parsers[:one], 'authors' => parsers[:list])
   end
 
   it 'loses no registration when several threads register at once' do

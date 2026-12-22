@@ -6,16 +6,16 @@ RSpec.describe Drasil::UrlPattern do
   end
 
   [
-    ['sellers',              '/v1/sellers',                               true],
-    ['sellers',              'https://api.example.com/v1/sellers?page=2', true],
-    ['/sellers',             '/v1/sellers/1/balances',                    true],
-    ['sellers',              '/v1/sellers_archive',                       false],
-    ['sellers',              '/v1/resellers',                             false],
-    ['sellers/:id',          '/v1/sellers/1',                             true],
-    ['sellers/:id',          '/v1/sellers',                               false],
-    ['sellers/:id/balances', '/v1/sellers/1/balances',                    true],
-    ['sellers/:id/balances', '/v1/sellers/1',                             false],
-    ['sellers/:id/balances', '/v1/sellers/1/2/balances',                  false],
+    ['authors',              '/v1/authors',                               true],
+    ['authors',              'https://api.example.com/v1/authors?page=2', true],
+    ['/authors',             '/v1/authors/1/books',                    true],
+    ['authors',              '/v1/authors_archive',                       false],
+    ['authors',              '/v1/coauthors',                             false],
+    ['authors/:id',          '/v1/authors/1',                             true],
+    ['authors/:id',          '/v1/authors',                               false],
+    ['authors/:id/books', '/v1/authors/1/books',                    true],
+    ['authors/:id/books', '/v1/authors/1',                             false],
+    ['authors/:id/books', '/v1/authors/1/2/books',                  false],
     ['users:search',         '/v1/users:search',                          true],
     ['users:search',         '/v1/users/search',                          false],
     ['reports(v2)',          '/reports(v2)',                              true],
@@ -27,7 +27,7 @@ RSpec.describe Drasil::UrlPattern do
   end
 
   it 'ignores host, query string and fragment' do
-    expect(match?('sellers', 'https://sellers.example.com/v1/buyers?next=/sellers#sellers')).to be(false)
+    expect(match?('authors', 'https://authors.example.com/v1/readers?next=/authors#authors')).to be(false)
   end
 
   it 'rejects a blank pattern' do

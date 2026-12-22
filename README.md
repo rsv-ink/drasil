@@ -6,7 +6,7 @@ ActiveRecord. Fica sobre o [Spyke](https://github.com/balvig/spyke) e o
 um cliente por API, parsers de resposta, erros por status, timeouts, headers por requisição,
 paginação e instrumentação.
 
-Cada integração (Zoop, Pagar.me, um CRM...) é um `Drasil::Client` próprio. Vários clientes
+Cada integração (uma API de cobrança, um CRM...) é um `Drasil::Client` próprio. Vários clientes
 convivem no mesmo processo sem dividir conexão, credencial nem parsers.
 
 ## Sumário
@@ -47,37 +47,37 @@ Requer Ruby 3.3 ou mais novo.
 
 ```ruby
 # 1. Um parser: transforma o corpo da resposta em [dados, metadados]
-class Payments::DefaultParser < Drasil::Parser
+class Library::DefaultParser < Drasil::Parser
   def parse
     [@response[:data], { page: @response[:page], total_pages: @response[:total_pages] }]
   end
 end
 
 # 2. Um cliente por API, criado uma vez no boot
-PAYMENTS = Drasil::Client.new(
-  name: :payments,
-  base_url: ENV.fetch("PAYMENTS_API_URL"),
-  headers: { "Authorization" => "Bearer #{ENV.fetch("PAYMENTS_API_TOKEN")}" },
+LIBRARY = Drasil::Client.new(
+  name: :library,
+  base_url: ENV.fetch("LIBRARY_API_URL"),
+  headers: { "Authorization" => "Bearer #{ENV.fetch("LIBRARY_API_TOKEN")}" },
   open_timeout: 5,
   timeout: 20,
-  default_parser: Payments::DefaultParser
+  default_parser: Library::DefaultParser
 )
 
 # 3. Uma classe-base ligada ao cliente, e os resources
-class Payments::Base < Drasil::Base
-  self.drasil_client = PAYMENTS
+class Library::Base < Drasil::Base
+  self.drasil_client = LIBRARY
 end
 
-class Payments::Seller < Payments::Base
-  uri "sellers/(:id)"
+class Library::Author < Library::Base
+  uri "authors/(:id)"
 end
 
 # 4. Usar
-seller = Payments::Seller.find("123")
-Payments::Seller.where(status: "active").to_a
-Payments::Seller.create(name: "Ana")
-seller.update(name: "Ana Maria")
-seller.destroy
+author = Library::Author.find("123")
+Library::Author.where(status: "active").to_a
+Library::Author.create(name: "Ana")
+author.update(name: "Ana Maria")
+author.destroy
 ```
 
 ## Cliente
@@ -85,7 +85,7 @@ seller.destroy
 ```ruby
 Drasil::Client.new(
   base_url: "https://api.example.com/v1",   # obrigatório
-  name: :payments,                           # identifica o cliente na instrumentação
+  name: :library,                           # identifica o cliente na instrumentação
   headers: { "Authorization" => token },     # enviados em toda requisição
   open_timeout: 5,                           # segundos para abrir a conexão
   timeout: 20,                               # segundos para cada leitura/escrita (veja Timeouts)
@@ -93,8 +93,8 @@ Drasil::Client.new(
   proxy_options: { uri: "http://proxy.example.com:8080" }, # repassado ao Faraday (`proxy:`)
   page_query_name: :page,                    # nome do parâmetro de página
   per_page_query_name: :limit,               # nome do parâmetro de tamanho da página
-  default_parser: Payments::DefaultParser,   # usado quando nenhum caminho casa
-  parsers: { "sellers/:id/balances" => Payments::BalanceParser },
+  default_parser: Library::DefaultParser,   # usado quando nenhum caminho casa
+  parsers: { "authors/:id/books" => Library::BookParser },
   middlewares: [MyMiddleware, [OtherMiddleware, { option: 1 }]]
 )
 ```
@@ -104,7 +104,7 @@ momento com `client.add_parser(caminho, Parser)`; middlewares, só dentro do blo
 
 ```ruby
 Drasil::Client.new(base_url: url, default_parser: DefaultParser) do |client|
-  client.add_parser "sellers/:id/balances", BalanceParser
+  client.add_parser "authors/:id/books", BookParser
   client.add_middleware Faraday::Response::Logger, Rails.logger, { headers: false, bodies: false }
 end
 ```
@@ -128,11 +128,11 @@ vale aqui: `uri`, `attributes`, `where`, escopos, associações, `find`, `create
 `destroy`, `with_fallback`.
 
 ```ruby
-class Payments::Seller < Payments::Base
-  uri "sellers/(:id)"
+class Library::Author < Library::Base
+  uri "authors/(:id)"
   attributes :id, :name, :email
 
-  has_many :documents, class_name: "Payments::Document", uri: "sellers/:seller_id/documents/(:id)"
+  has_many :documents, class_name: "Library::Document", uri: "authors/:author_id/documents/(:id)"
   scope :active, -> { where(status: "active") }
 end
 ```
@@ -145,7 +145,7 @@ end
   vez de ir para o caminho da coleção. Um resource sem a chave primária na `uri` (um singleton,
   `uri "profile"`) não é afetado.
 - O corpo das requisições sai **sem root** (`{"name":"Ana"}`). Se a API espera root, declare
-  na classe: `include_root_in_json true` (usa o nome da classe) ou `include_root_in_json :seller`.
+  na classe: `include_root_in_json true` (usa o nome da classe) ou `include_root_in_json :author`.
 - Associações usam o cliente da classe associada. Se ela estiver ligada a outro cliente, a
   requisição vai para a outra API, com a outra credencial.
 
@@ -167,11 +167,11 @@ registro também manda o filtro de volta no corpo. `where(filtro).to_a` não tem
 
 `create`, `update` e `new` recebem um hash de atributos. Algumas chaves não são dados:
 `id` (ou a `primary_key` da classe) decide entre `POST` e `PUT` e entra na URL, e o nome de
-uma variável da `uri` (`seller_id`, por exemplo) escolhe o recurso pai. **Nunca repasse
+uma variável da `uri` (`author_id`, por exemplo) escolhe o recurso pai. **Nunca repasse
 `params` de uma requisição web direto.** Liste as chaves permitidas:
 
 ```ruby
-Payments::Seller.create(params.require(:seller).permit(:name, :email).to_h)
+Library::Author.create(params.require(:author).permit(:name, :email).to_h)
 ```
 
 ## Parsers
@@ -180,7 +180,7 @@ Um parser recebe o corpo já decodificado (chaves como símbolos) em `@response`
 `[dados, metadados]`. `dados` é um hash (um registro) ou um array (uma coleção).
 
 ```ruby
-class Payments::BalanceParser < Drasil::Parser
+class Library::BookParser < Drasil::Parser
   def parse
     [@response[:items], { total_pages: @response[:total_pages], page: @response[:page] }]
   end
@@ -189,11 +189,11 @@ end
 
 O cliente escolhe o parser pelo **caminho** da URL:
 
-- Um padrão é feito de segmentos literais (`sellers`) e parâmetros (`:id`, exatamente um
-  segmento). `sellers/:id/balances` casa com `/v1/sellers/1/balances`.
+- Um padrão é feito de segmentos literais (`authors`) e parâmetros (`:id`, exatamente um
+  segmento). `authors/:id/books` casa com `/v1/authors/1/books`.
 - O padrão é relativo à `base_url` e casa por prefixo: com `base_url` terminando em `/v1`,
-  `sellers/:id` casa com `/v1/sellers/1` e com `/v1/sellers/1/balances`, mas não com
-  `/v1/merchants/sellers/charges`. Um id igual ao nome de outro recurso não troca o parser.
+  `authors/:id` casa com `/v1/authors/1` e com `/v1/authors/1/books`, mas não com
+  `/v1/publishers/authors/reviews`. Um id igual ao nome de outro recurso não troca o parser.
   (No `Drasil.configure` legado o padrão continua casando em qualquer profundidade.)
 - Quando mais de um padrão casa, ganha o mais específico (mais segmentos, depois menos
   parâmetros), independente da ordem de registro.
@@ -215,7 +215,7 @@ Toda exceção do Drasil inclui o módulo `Drasil::Failure`:
 
 ```ruby
 begin
-  Payments::Seller.find("123")
+  Library::Author.find("123")
 rescue Drasil::ResourceNotFound
   nil                                  # 404
 rescue Drasil::ClientError => e
@@ -256,7 +256,7 @@ end
 **O que o erro carrega.** A mensagem traz o status, o verbo e a URL **sem query string**.
 `e.response` traz status, headers e corpo da *resposta*; da *requisição*, só verbo, URL sem
 query string e os nomes dos headers, com os valores trocados por `[FILTERED]`. O corpo enviado
-não é guardado. Assim um erro pode ir para o log ou para o Rollbar sem levar token nem dado de
+não é guardado. Assim um erro pode ir para o log ou para um rastreador de erros sem levar token nem dado de
 cartão. O corpo da resposta continua lá: se a API devolve dado sensível em erro, filtre antes
 de registrar.
 
@@ -275,12 +275,12 @@ Sem nenhum dos dois, vale o padrão do adapter (60 s). Configure sempre.
 ## Headers por requisição
 
 ```ruby
-PAYMENTS.with_headers("Idempotency-Key" => key) do
-  Payments::Charge.create(amount: 1000)
+LIBRARY.with_headers("Idempotency-Key" => key) do
+  Library::Review.create(amount: 1000)
 end
 
 # o mesmo, a partir de um resource
-Payments::Charge.with_headers("X-Tenant-Token" => tenant.token) { Payments::Charge.find(id) }
+Library::Review.with_headers("X-Tenant-Token" => tenant.token) { Library::Review.find(id) }
 ```
 
 - Os headers valem para **todo resource do mesmo cliente** enquanto o bloco roda, e só para
@@ -299,7 +299,7 @@ Payments::Charge.with_headers("X-Tenant-Token" => tenant.token) { Payments::Char
 ## Paginação
 
 ```ruby
-relation = Payments::Seller.page(2).per_page(50)   # usa os nomes de parâmetro do cliente
+relation = Library::Author.page(2).per_page(50)   # usa os nomes de parâmetro do cliente
 relation.to_a
 relation.current_page   # metadata[:page]
 relation.total_pages    # metadata[:total_pages]
@@ -312,8 +312,8 @@ próxima página é a API:
 ```ruby
 page = 1
 loop do
-  relation = Payments::Seller.page(page)
-  relation.each { |seller| handle(seller) }
+  relation = Library::Author.page(page)
+  relation.each { |author| handle(author) }
   break unless relation.next_page? && (page += 1) <= 200
 end
 ```
@@ -324,11 +324,11 @@ end
 `Drasil::Result` com `status`, `headers`, `data` e `metadata`.
 
 ```ruby
-class Payments::Subscription < Payments::Base
-  uri "subscriptions/(:id)"
+class Library::Loan < Library::Base
+  uri "loans/(:id)"
 
   def self.suspend(id)
-    path = Spyke::Path.new("subscriptions/:id/suspend", id: id)
+    path = Spyke::Path.new("loans/:id/suspend", id: id)
     result = request(:post, path)
     result.status == 204 ? true : new_instance_from_result(result)
   end
@@ -339,8 +339,8 @@ end
 - O caminho é relativo à `base_url`. Um caminho que leve a outro esquema, host ou porta, ou
   que tenha um segmento `.` ou `..`, levanta `Drasil::Error` antes de qualquer envio. O mesmo
   vale para um id `..` em `find`, `destroy` ou numa associação.
-- **Não interpole valores no caminho** (`"subscriptions/#{id}/suspend"`): o valor entra sem
-  codificação. Use `Spyke::Path.new("subscriptions/:id/suspend", id: id)`, que codifica, ou
+- **Não interpole valores no caminho** (`"loans/#{id}/suspend"`): o valor entra sem
+  codificação. Use `Spyke::Path.new("loans/:id/suspend", id: id)`, que codifica, ou
   `ERB::Util.url_encode(id)`.
 
 ## Uploads
@@ -350,7 +350,7 @@ como `multipart/form-data`. Também dá para montar a parte à mão:
 
 ```ruby
 file = Faraday::Multipart::FilePart.new(io, "application/pdf", "contrato.pdf")
-Payments::Document.request(:post, "documents", file: file, kind: "contract")
+Library::Document.request(:post, "documents", file: file, kind: "contract")
 ```
 
 - O `content_type` de um upload e o nome do campo vão para o cabeçalho da parte. Com quebra de
@@ -385,16 +385,16 @@ continua sendo publicado.
 ## Várias APIs e várias versões
 
 ```ruby
-ZOOP    = Drasil::Client.new(name: :zoop,    base_url: zoop_url,    headers: zoop_headers,    default_parser: Zoop::Parser)
-PAGARME = Drasil::Client.new(name: :pagarme, base_url: pagarme_url, headers: pagarme_headers, default_parser: Pagarme::Parser)
+BILLING = Drasil::Client.new(name: :billing, base_url: billing_url, headers: billing_headers, default_parser: Billing::Parser)
+CRM     = Drasil::Client.new(name: :crm,     base_url: crm_url,     headers: crm_headers,     default_parser: Crm::Parser)
 
-class Zoop::Base < Drasil::Base;    self.drasil_client = ZOOP;    end
-class Pagarme::Base < Drasil::Base; self.drasil_client = PAGARME; end
+class Billing::Base < Drasil::Base; self.drasil_client = BILLING; end
+class Crm::Base < Drasil::Base;     self.drasil_client = CRM;     end
 
 # outra versão da mesma API: outra base_url, outro cliente
-class Pagarme::V5::Order < Pagarme::Base
-  self.drasil_client = PAGARME_V5
-  uri "orders/(:id)"
+class Crm::V5::Contact < Crm::Base
+  self.drasil_client = CRM_V5
+  uri "contacts/(:id)"
 end
 ```
 
@@ -439,7 +439,7 @@ bundle exec rake drasil:install
 
 Em Rails a task é carregada sozinha; fora dele, ponha `require "drasil/tasks"` no `Rakefile`.
 O gerador pergunta o namespace (`my_gem`) e nunca sobrescreve um arquivo existente. Veja o
-resultado pronto em [`examples/payments_api_client`](examples/payments_api_client).
+resultado pronto em [`examples/library_api_client`](examples/library_api_client).
 
 ## Uso legado (v1.x)
 
@@ -451,7 +451,7 @@ Drasil.configure do |config|
   config.headers = { "Authorization" => "Bearer token" }
   config.timeout = 20
   config.open_timeout = 5
-  config.add_parser "sellers/:id", SellerParser
+  config.add_parser "authors/:id", AuthorParser
 end
 ```
 

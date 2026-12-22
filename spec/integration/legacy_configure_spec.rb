@@ -16,8 +16,8 @@ class LegacyWidget < Drasil::Base
   uri 'widgets/(:id)'
 end
 
-class LegacyBalance < Drasil::Base
-  uri 'sellers/:seller_id/balances/(:id)'
+class LegacyBook < Drasil::Base
+  uri 'authors/:author_id/books/(:id)'
 end
 
 RSpec.describe 'Drasil.configure (deprecated v1.x API)' do
@@ -88,12 +88,12 @@ RSpec.describe 'Drasil.configure (deprecated v1.x API)' do
 
   it 'picks the most specific parser regardless of registration order' do
     configure do |config|
-      config.add_parser 'sellers/:seller_id/balances', LegacyParser
-      config.add_parser 'sellers/:seller_id/balances/history', LegacyHistoryParser
+      config.add_parser 'authors/:author_id/books', LegacyParser
+      config.add_parser 'authors/:author_id/books/history', LegacyHistoryParser
     end
-    stub_request(:get, 'https://legacy.example.com/sellers/1/balances/history').to_return(json(id: 1))
+    stub_request(:get, 'https://legacy.example.com/authors/1/books/history').to_return(json(id: 1))
 
-    expect(LegacyBalance.where(seller_id: 1).find('history').parsed_by).to eq('history')
+    expect(LegacyBook.where(author_id: 1).find('history').parsed_by).to eq('history')
   end
 
   it 'keeps the body without a root and says that the global flag has no effect' do

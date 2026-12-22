@@ -1,4 +1,4 @@
-require "payments_api_client"
+require "library_api_client"
 require "webmock/rspec"
 require "support/mock_helper"
 require "support/match_fixture"
@@ -21,4 +21,4 @@ end
 
 WebMock.disable_net_connect!(allow_localhost: true)
 
-PaymentsApiClient.configure(base_url: "https://api.example.com", token: "test-token")
+LibraryApiClient.configure(base_url: "https://api.example.com", token: "test-token")

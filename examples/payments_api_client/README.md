@@ -1,29 +1,34 @@
 # PaymentsApiClient
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/payments_api_client`. To experiment with that code, run `bin/console` for an interactive prompt.
+Exemplo de gem cliente escrita sobre o [Drasil](../../README.md): um cliente, uma classe-base,
+um parser padrão e um resource (`Seller`). É o que `rake drasil:install` gera, preenchido.
 
-TODO: Delete this and the text above, and describe your gem
+## Uso
 
-## Installation
+No `Gemfile` da aplicação, declare as duas gems com a origem git. Nenhuma delas é publicada no
+rubygems.org:
 
-Install the gem and add to the application's Gemfile by executing:
+```ruby
+gem "drasil", git: "https://github.com/rsv-ink/drasil.git", tag: "v2.0.0"
+gem "payments_api_client", git: "<repositório desta gem>", tag: "<versão>"
+```
 
-    $ bundle add payments_api_client
+Configure uma vez, no boot, com a credencial vinda de fora do código:
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+```ruby
+PaymentsApiClient.configure(
+  base_url: ENV.fetch("PAYMENTS_API_BASE_URL"),
+  token: ENV.fetch("PAYMENTS_API_TOKEN")
+)
 
-    $ gem install payments_api_client
+PaymentsApiClient::Resources::Seller.find("123")
+```
 
-## Usage
+## Desenvolvimento
 
-TODO: Write usage instructions here
+```bash
+bundle install
+bundle exec rspec
+```
 
-## Development
-
-After checking out the repo, run `bin/setup` to install dependencies. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
-
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
-
-## Contributing
-
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/payments_api_client.
+Não rode `rake release` nem `gem push`: a distribuição é pelo repositório git, com tag.

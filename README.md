@@ -185,6 +185,11 @@ O cliente escolhe o parser pelo **caminho** da URL:
 - `*` não é aceito: use `:param` para um segmento e `default_parser` para o resto.
 - Registrar o mesmo caminho com outro parser levanta `ArgumentError`.
 
+**Falha com status 2xx.** Algumas APIs respondem 200 com um corpo de erro
+(`{"error": {...}}`). O Drasil só conhece o status: para ele isso é sucesso, e `save`/`destroy`
+voltam sem erro. Se a sua API faz isso, o parser é o lugar de tratar: levante uma exceção
+(uma subclasse de `Drasil::Error`) quando o corpo descrever uma falha.
+
 Respostas sem corpo (204) chegam com `data` igual a `nil`. Um corpo que não é JSON válido, que
 passa de 100 níveis de aninhamento ou que tem bytes inválidos levanta `Drasil::ParsingError`.
 

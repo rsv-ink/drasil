@@ -149,6 +149,20 @@ end
 - Associações usam o cliente da classe associada. Se ela estiver ligada a outro cliente, a
   requisição vai para a outra API, com a outra credencial.
 
+### Filtros não são confirmação
+
+`where(filtro).find(id)` monta o registro a partir do filtro e põe a resposta por cima. Se a API
+ignora o filtro e não devolve aquela chave, o registro sai com o valor **que você passou**:
+
+```ruby
+post = Post.where(user_id: current_user.id).find(params[:id])
+post.user_id == current_user.id   # verdadeiro mesmo que o post seja de outra pessoa
+```
+
+Não use um atributo assim como prova de dono ou de estado: confira um campo que a API devolve,
+ou use uma rota que a própria API restringe (`users/:user_id/posts/:id`). Um `save` nesse
+registro também manda o filtro de volta no corpo. `where(filtro).to_a` não tem esse efeito.
+
 ### Atributos vindos de fora
 
 `create`, `update` e `new` recebem um hash de atributos. Algumas chaves não são dados:

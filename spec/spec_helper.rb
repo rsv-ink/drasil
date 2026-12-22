@@ -15,7 +15,6 @@ RSpec.configure do |config|
   # state, so each example starts from a clean slate.
   config.after do
     Drasil::Config.reset!
-    Drasil::Base.include_root_in_json false
   end
 
   config.expect_with :rspec do |expectations|

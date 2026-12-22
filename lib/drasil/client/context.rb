@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'monitor'
+
 module Drasil
   class Client
     # Client context that manages configuration, parsers, middlewares, and resources.
@@ -26,13 +28,22 @@ module Drasil
     # @example Finding parsers
     #   parser = context.find_parser("/sellers/123")
     class Context
-      attr_accessor :base_url,
-                    :headers,
-                    :include_root_in_json,
-                    :page_query_name,
-                    :per_page_query_name,
-                    :ssl_options,
-                    :proxy_options
+      # Settings the Faraday connection is built from. They can be changed until
+      # the client builds its connection (i.e. inside the Drasil::Client.new
+      # block); afterwards a change would be silently ignored, so it raises.
+      CONNECTION_SETTINGS = %i[base_url headers ssl_options proxy_options timeout open_timeout].freeze
+
+      attr_reader(*CONNECTION_SETTINGS)
+
+      CONNECTION_SETTINGS.each do |setting|
+        define_method("#{setting}=") do |value|
+          ensure_connection_not_built!(setting)
+          instance_variable_set("@#{setting}", value)
+        end
+      end
+
+      # Read on every request, so these can change at any time
+      attr_accessor :include_root_in_json, :page_query_name, :per_page_query_name
 
       attr_reader :parsers, :middlewares, :resources, :client
 
@@ -48,6 +59,8 @@ module Drasil
       # @param per_page_query_name [Symbol] Query parameter name for pagination limit (default: :per_page)
       # @param ssl_options [Hash] SSL configuration options for Faraday
       # @param proxy_options [Hash] Proxy configuration options for Faraday
+      # @param timeout [Numeric, nil] Seconds to wait for the whole request (nil = adapter default)
+      # @param open_timeout [Numeric, nil] Seconds to wait for the connection to open
       def initialize(
         client:,
         base_url: nil,
@@ -56,11 +69,16 @@ module Drasil
         page_query_name: :page,
         per_page_query_name: :per_page,
         ssl_options: nil,
-        proxy_options: nil
+        proxy_options: nil,
+        timeout: nil,
+        open_timeout: nil
       )
         @client = client
         @base_url = base_url
-        @headers = headers || {}
+        # Copied so that changes to the caller's hash never look like they took effect
+        @headers = (headers || {}).dup
+        @timeout = timeout
+        @open_timeout = open_timeout
         @include_root_in_json = include_root_in_json
         @page_query_name = page_query_name
         @per_page_query_name = per_page_query_name
@@ -70,6 +88,24 @@ module Drasil
         @middlewares = []
         @resources = {}
         @scoped_classes = {}
+        @connection_built = false
+        @lock = Monitor.new
+      end
+
+      # Marks the connection as built, freezing the settings it was built from
+      #
+      # Called by {Drasil::Client} right after it builds the Faraday connection.
+      #
+      # @return [void]
+      def connection_built!
+        @headers.freeze
+        @middlewares.freeze
+        @connection_built = true
+      end
+
+      # @return [Boolean] true once the client has built its connection
+      def connection_built?
+        @connection_built
       end
 
       # Returns the version of a resource class bound to this client
@@ -85,7 +121,11 @@ module Drasil
         return resource_class unless resource_class.respond_to?(:drasil_client=)
         return resource_class if resource_class.drasil_client == @client
 
-        @scoped_classes[resource_class] ||= create_scoped_class(resource_class)
+        # Associations resolve their target lazily, at request time, so this can
+        # run concurrently.
+        @scoped_classes[resource_class] || @lock.synchronize do
+          @scoped_classes[resource_class] ||= create_scoped_class(resource_class)
+        end
       end
 
       # Adds a parser for a specific URL pattern
@@ -93,7 +133,8 @@ module Drasil
       # @param path [String] URL pattern (e.g., "/sellers/:id")
       # @param parser_class [Class] Parser class that inherits from Drasil::Parser
       # @return [Boolean] true if parser was added successfully
-      # @raise [ArgumentError] if parser is nil or not a Parser subclass
+      # @raise [ArgumentError] if parser is nil or not a Parser subclass, or if the
+      #   path is already registered with a different parser
       #
       # @example
       #   config.add_parser("/sellers/:id", SellerParser)
@@ -104,7 +145,17 @@ module Drasil
         # Validate URL pattern
         UrlPattern.new(path)
 
-        @parsers[path] = parser_class
+        @lock.synchronize do
+          existing = @parsers[path]
+
+          if existing && existing != parser_class
+            raise ArgumentError,
+                  "Path #{path.inspect} is already handled by #{existing}; " \
+                  "registering #{parser_class} would silently replace it"
+          end
+
+          @parsers[path] = parser_class
+        end
 
         true
       end
@@ -113,11 +164,16 @@ module Drasil
       #
       # @param middleware [Class, Array] Middleware class or array with middleware and options
       # @return [Array] Updated middlewares array
+      # @raise [Drasil::ConfigurationError] if the connection was already built
       #
       # @example
-      #   config.add_middleware(CustomMiddleware)
-      #   config.add_middleware([LoggingMiddleware, { verbose: true }])
+      #   Drasil::Client.new(base_url: url) do |config|
+      #     config.add_middleware(CustomMiddleware)
+      #     config.add_middleware([LoggingMiddleware, { verbose: true }])
+      #   end
       def add_middleware(middleware)
+        ensure_connection_not_built!(:middlewares)
+
         @middlewares << middleware
       end
 
@@ -146,7 +202,7 @@ module Drasil
       # @example
       #   parser_class = config.find_parser("/sellers/123")
       def find_parser(url)
-        sorted_parsers.each do |url_pattern, parser_class|
+        UrlPattern.by_specificity(@parsers).each do |url_pattern, parser_class|
           return parser_class if UrlMatcher.new(url, url_pattern).match?
         end
 
@@ -168,7 +224,8 @@ module Drasil
       # @param parser [Class, nil] Optional parser class to register for this resource
       # @param parser_path [String, nil] Optional URL pattern for the parser
       # @return [Class] The scoped resource class
-      # @raise [ArgumentError] if parser is provided without parser_path or vice versa
+      # @raise [ArgumentError] if parser is provided without parser_path or vice
+      #   versa, or if the name is already a method of the client
       #
       # @example Without parser
       #   config.register_resource(:sellers, Seller)
@@ -184,27 +241,29 @@ module Drasil
         end
 
         name = normalize_resource_name(name)
+        ensure_name_available!(name)
 
         # Register parser if both are provided
         add_parser(parser_path, parser) if parser && parser_path
 
         # Create (or reuse) a class that inherits from the resource class
         # and is bound to this client
-        @resources[name] = scoped_class_for(resource_class)
+        scoped_class = scoped_class_for(resource_class)
+        @lock.synchronize { @resources[name] = scoped_class }
       end
 
       # Retrieves a registered resource
       #
       # @param name [Symbol, String] The name of the resource to retrieve
       # @return [Class] The scoped resource class
-      # @raise [ResourceNotFoundError] if the resource is not registered
+      # @raise [ResourceNotRegisteredError] if the resource is not registered
       #
       # @example
       #   sellers_class = config.get_resource(:sellers)
       #   seller = sellers_class.find("123")
       def get_resource(name)
         @resources[normalize_resource_name(name)] || raise(
-          ResourceNotFoundError,
+          ResourceNotRegisteredError,
           "Resource '#{name}' not found in registry. " \
           "Available resources: #{@resources.keys.join(', ')}"
         )
@@ -244,15 +303,23 @@ module Drasil
         raise ArgumentError, "Resource name must respond to #to_sym, got #{name.class}"
       end
 
-      # Parsers ordered from the most specific pattern to the most generic one
-      #
-      # More path segments wins first, then fewer wildcards, then the longer pattern.
-      #
-      # @return [Array<Array(String, Class)>]
-      def sorted_parsers
-        @parsers.sort_by do |pattern, _parser_class|
-          [-pattern.count('/'), pattern.scan(/\*|:[a-zA-Z0-9_-]+/).size, -pattern.length]
-        end
+      # A resource is reached as `client.<name>`, which only works when the
+      # client has no method of its own with that name.
+      def ensure_name_available!(name)
+        return if @resources.key?(name)
+        return unless @client.is_a?(Drasil::Client) && @client.class.public_method_defined?(name)
+
+        raise ArgumentError,
+              "Resource name #{name.inspect} is already a method of #{@client.class}; " \
+              'pick another name, otherwise the resource would be unreachable'
+      end
+
+      def ensure_connection_not_built!(setting)
+        return unless @connection_built
+
+        raise ConfigurationError,
+              "Cannot change #{setting} after the connection was built - the change would be ignored. " \
+              'Pass it to Drasil::Client.new, or set it inside the Drasil::Client.new block'
       end
 
       # Creates a scoped class that inherits from the resource class
@@ -292,8 +359,8 @@ module Drasil
         # scoped class never re-infers a different path.
         scoped_class.uri(resource_class.uri) if resource_class.respond_to?(:uri) && resource_class.uri
 
-        # Apply the client-wide root wrapping preference when informed
-        scoped_class.include_root_in_json(@include_root_in_json) unless @include_root_in_json.nil?
+        # Root wrapping is resolved at request time by Drasil::Base#include_root,
+        # from this client's include_root_in_json.
 
         scoped_class
       end

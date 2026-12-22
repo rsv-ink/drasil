@@ -8,7 +8,7 @@ require 'multi_json'
 # Core errors
 require 'drasil/error'
 require 'drasil/errors/parser_not_found_error'
-require 'drasil/errors/resource_not_found_error'
+require 'drasil/errors/resource_not_registered_error'
 
 # Configuration and parsing
 require 'drasil/config'
@@ -21,6 +21,10 @@ require 'drasil/url_pattern'
 require 'drasil/response/raise_error'
 require 'drasil/json_parser'
 
+# Requests
+require 'drasil/request_headers'
+require 'drasil/result'
+
 # Client-based architecture
 require 'drasil/client/context'
 require 'drasil/client'
@@ -29,8 +33,6 @@ require 'drasil/client'
 require 'drasil/railtie' if defined?(Rails)
 
 module Drasil
-  class Error < StandardError; end
-
   class << self
     # Global configuration (DEPRECATED - use Drasil::Client.new instead)
     #
@@ -59,14 +61,17 @@ module Drasil
 
       raise Error.new('No parsers have been registered.') if Config.parsers.blank?
 
-      # Apply the global root wrapping preference to every resource
-      Drasil::Base.include_root_in_json(Config.include_root_in_json) unless Config.include_root_in_json.nil?
+      # Config.include_root_in_json is read by Drasil::Base at request time, and
+      # only by resources that are not bound to a client.
 
       connection_options = {
         url: Config.base_url
       }
       connection_options[:ssl] = Config.ssl_options if Config.ssl_options
       connection_options[:proxy] = Config.proxy_options if Config.proxy_options
+
+      request_options = { timeout: Config.timeout, open_timeout: Config.open_timeout }.compact
+      connection_options[:request] = request_options unless request_options.empty?
 
       Spyke::Base.connection = Faraday.new(connection_options) do |conn|
         conn.headers = Config.headers || {}
@@ -121,3 +126,4 @@ module Drasil
 end
 
 require 'drasil/base'
+require 'drasil/relation_extensions'

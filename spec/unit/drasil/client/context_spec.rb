@@ -310,22 +310,22 @@ RSpec.describe Drasil::Client::Context do
     end
 
     context 'when resource is not registered' do
-      it 'raises ResourceNotFoundError with detailed message' do
+      it 'raises ResourceNotRegisteredError with detailed message' do
         config = described_class.new(client: client)
         config.register_resource(:sellers, TestResource)
         config.register_resource(:buyers, TestResource)
 
         expect { config.get_resource(:unknown) }.to raise_error(
-          Drasil::ResourceNotFoundError,
+          Drasil::ResourceNotRegisteredError,
           "Resource 'unknown' not found in registry. Available resources: sellers, buyers"
         )
       end
 
-      it 'raises ResourceNotFoundError when no resources are registered' do
+      it 'raises ResourceNotRegisteredError when no resources are registered' do
         config = described_class.new(client: client)
 
         expect { config.get_resource(:unknown) }.to raise_error(
-          Drasil::ResourceNotFoundError,
+          Drasil::ResourceNotRegisteredError,
           "Resource 'unknown' not found in registry. Available resources: "
         )
       end

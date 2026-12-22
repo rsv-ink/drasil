@@ -6,17 +6,20 @@ module Drasil
   #
   # Patterns are globs, not regular expressions:
   #
-  #   :param        matches a single path segment  ("/users/:id" -> "/users/1")
-  #   *             matches a single path segment  ("/users/*/posts")
-  #   /*  (at end)  matches an optional segment    ("/users/*" -> "/users" and "/users/1")
-  #   **            matches the remaining path     ("/users/**")
+  #   :param        stands for one path segment     ("/users/:id" -> "/users/1")
+  #   *             stands for one path segment     ("/users/*/posts")
+  #   /*  (at end)  stands for an optional segment  ("/users/*" -> "/users" and "/users/1")
+  #   **            stands for the remaining path   ("/users/**")
   #
   # Matching runs against the *path* of the URL (scheme, host, query string and
-  # fragment are ignored) and both ends are anchored at a segment boundary, so
-  # "/users/*" matches "/v1/users/1" but not "/usersXYZ" nor "/admin/users_backup".
+  # fragment are ignored). A pattern is a *prefix* that has to start and end on a
+  # segment boundary: "/users/:id" matches "/users/1", "/v1/users/1" and also
+  # "/users/1/posts", but not "/usersXYZ" nor "/admin/users_backup". This is how
+  # Drasil has always matched; what keeps a generic pattern from swallowing a
+  # deeper endpoint is the ordering by {#specificity}, not anchoring.
   #
-  # A pattern ending in "/" keeps the historical prefix behaviour: it matches any
-  # deeper path ("/sellers/:id/" matches "/sellers/1/balances/").
+  # "**" differs from a plain prefix only in requiring something after it:
+  # "/users/**" does not match "/users".
   #
   # @example
   #   pattern = Drasil::UrlPattern.new("/sellers/:id")
@@ -25,6 +28,42 @@ module Drasil
   class UrlPattern
     # Matches a pattern token: "**", "*" or ":param"
     TOKEN = /\A(\*\*|\*|:[a-zA-Z0-9_-]+)/
+
+    class << self
+      # Returns the compiled pattern, reusing a previous compilation
+      #
+      # Patterns are routed on every response, so compiling the regular
+      # expression each time would be wasted work.
+      #
+      # @param url_pattern [String]
+      # @return [Drasil::UrlPattern]
+      def for(url_pattern)
+        cache[url_pattern] ||= new(url_pattern)
+      end
+
+      # Orders parsers from the most specific pattern to the most generic one
+      #
+      # Ties keep registration order.
+      #
+      # @param parsers [Hash{String => Class}] Pattern to parser class
+      # @return [Array<Array(String, Class)>]
+      def by_specificity(parsers)
+        parsers.each_with_index
+               .sort_by { |(pattern, _parser), index| [self.for(pattern).specificity, index] }
+               .map(&:first)
+      end
+
+      private
+
+      def cache
+        @cache ||= {}
+      end
+    end
+
+    # Sort key: more path segments first, then fewer wildcards, then the longer pattern
+    #
+    # @return [Array<Integer>]
+    attr_reader :specificity
 
     # @param url_pattern [String] The URL pattern to compile
     # @raise [ArgumentError] if the pattern is blank
@@ -37,6 +76,11 @@ module Drasil
       validate!
 
       @regex = Regexp.new("(?:\\A|/)#{translate}")
+      @specificity = [
+        -@url_pattern.count('/'),
+        @url_pattern.scan(/\*|:[a-zA-Z0-9_-]+/).size,
+        -@url_pattern.length
+      ].freeze
     end
 
     # @param value [String, nil] A full URL or a bare path

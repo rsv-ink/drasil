@@ -41,11 +41,15 @@ module Drasil
     # Empty bodies (204 No Content and friends) are not an error - they simply
     # carry no payload.
     #
-    # @param body [String, nil] The raw response body
-    # @return [Hash, nil] The parsed JSON, or nil when the body is empty
+    # A body that is not a String was already decoded by another middleware and
+    # is passed through as is.
+    #
+    # @param body [String, Hash, Array, nil] The response body
+    # @return [Hash, Array, nil] The parsed JSON, or nil when the body is empty
     # @raise [Drasil::ParsingError] when the body is not valid JSON
     def load_json(body)
-      return nil if body.nil? || body.strip.empty?
+      return body unless body.is_a?(String)
+      return nil if body.strip.empty?
 
       MultiJson.load(body, symbolize_keys: true)
     rescue MultiJson::ParseError => e

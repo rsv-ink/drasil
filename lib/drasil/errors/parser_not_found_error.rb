@@ -5,6 +5,6 @@ module Drasil
   #
   # @example
   #   raise ParserNotFoundError, "No parser found for URL: /unknown/path"
-  class ParserNotFoundError < StandardError
+  class ParserNotFoundError < Error
   end
 end

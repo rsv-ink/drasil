@@ -9,6 +9,8 @@ module Drasil
           raise Drasil::BadRequestError, response_values(env)
         when 401
           raise Drasil::UnauthorizedError, response_values(env)
+        when 402
+          raise Drasil::PaymentRequiredError, response_values(env)
         when 403
           raise Drasil::ForbiddenError, response_values(env)
         when 404
@@ -23,6 +25,8 @@ module Drasil
           raise Drasil::ConflictError, response_values(env)
         when 422
           raise Drasil::UnprocessableEntityError, response_values(env)
+        when 429
+          raise Drasil::TooManyRequestsError, response_values(env)
         when ClientErrorStatuses
           raise Drasil::ClientError, response_values(env)
         when ServerErrorStatuses

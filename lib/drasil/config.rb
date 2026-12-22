@@ -12,6 +12,8 @@ module Drasil
       per_page_query_name
       ssl_options
       proxy_options
+      timeout
+      open_timeout
     ].freeze
 
     class << self
@@ -53,8 +55,13 @@ module Drasil
         @middlewares = []
       end
 
+      # Parses a response with the parser registered for the URL
+      #
+      # Patterns are tried from the most specific to the most generic, the same
+      # order {Drasil::Client} uses, so registration order does not decide which
+      # parser wins.
       def parse(url, response)
-        parsers.each do |url_pattern, parser_class|
+        UrlPattern.by_specificity(parsers).each do |url_pattern, parser_class|
           url_matcher = UrlMatcher.new(url, url_pattern)
 
           return parser_class.new(response).parse if url_matcher.match?

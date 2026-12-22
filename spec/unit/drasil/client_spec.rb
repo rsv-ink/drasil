@@ -269,25 +269,12 @@ RSpec.describe Drasil::Client do
       end
     end
 
-    context 'deprecated: when added after client initialization' do
-      it 'adds to config but does NOT affect the connection' do
-        client = described_class.new(base_url: 'https://api.example.com') do |config|
-          config.add_parser('/test', TestParser)
-        end
-        client.config.add_middleware(CustomMiddleware)
+    context 'when added after client initialization' do
+      it 'raises instead of silently ignoring the middleware' do
+        client = described_class.new(base_url: 'https://api.example.com')
 
-        # Middleware is in config
-        expect(client.config.middlewares).to include(CustomMiddleware)
-
-        # But it's NOT applied to requests (connection was already built)
-        stub_request(:get, 'https://api.example.com/test')
-          .to_return(status: 200, body: '{"data": {}}')
-
-        client.connection.get('/test')
-
-        # X-Custom header was NOT added because middleware wasn't in the connection
-        expect(WebMock).to(have_requested(:get, 'https://api.example.com/test')
-          .with { |req| req.headers['X-Custom'].nil? })
+        expect { client.config.add_middleware(CustomMiddleware) }
+          .to raise_error(Drasil::ConfigurationError, /after the connection was built/)
       end
     end
   end

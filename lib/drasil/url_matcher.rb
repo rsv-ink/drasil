@@ -8,8 +8,7 @@ module Drasil
     def match?
       return false if @url.blank? || @url_pattern.blank?
 
-      pattern = UrlPattern.new(@url_pattern)
-      pattern.match?(@url)
+      UrlPattern.for(@url_pattern).match?(@url)
     rescue RegexpError
       false
     end

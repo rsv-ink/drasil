@@ -19,7 +19,7 @@ versões da mesma API convivem no mesmo processo.
 Leia esta seção antes de atualizar. O código v1.x continua rodando, mas os comportamentos
 abaixo mudaram.
 
-1. **Ruby mínimo 3.2** (era 2.6).
+1. **Ruby mínimo 3.3** (era 2.6).
 2. **Timeout e falha de conexão levantam erros do Drasil.** Antes subia
    `Spyke::ConnectionError`; agora sobe `Drasil::TimeoutError`, `Drasil::ConnectionFailed`
    (a conexão não abriu, inclui `open_timeout`) ou `Drasil::SSLError`. Todos são
@@ -103,7 +103,7 @@ Diferenças menores de contrato:
 - **Paginação** — `total_pages`, `current_page` e `next_page?` (que aceita `has_more` quando o
   parser não informa `total_pages`).
 - **`Drasil::Config.reset!`** — limpa a configuração global, útil entre testes.
-- **CI** em GitHub Actions: Ruby 3.2, 3.3 e 3.4, jobs de unit e integration, a suíte do exemplo
+- **CI** em GitHub Actions: Ruby 3.3 e 3.4, jobs de unit e integration, a suíte do exemplo
   contra o código do PR RuboCop (lint e segurança) e `bundle-audit` contra o `Gemfile.lock`. Dependabot para gems e actions.
 
 ### Segurança

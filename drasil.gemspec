@@ -20,7 +20,7 @@ Gem::Specification.new do |spec|
   }
 
   # The oldest Ruby the suite runs on in CI
-  spec.required_ruby_version = ">= 3.2.0"
+  spec.required_ruby_version = ">= 3.3.0"
 
   # Só o que a gem precisa para rodar, mais a documentação. Lista explícita:
   # nada entra no pacote por acidente (exemplos, lockfile, configuração local).

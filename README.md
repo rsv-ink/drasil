@@ -41,7 +41,7 @@ gem "drasil", git: "https://github.com/rsv-ink/drasil.git", tag: "v2.0.0"
 Não use `gem "drasil"` sem `git:` nem `gem install drasil`: sem origem, o Bundler procura o
 nome no registro público, que não é a fonte desta gem.
 
-Requer Ruby 3.2 ou mais novo.
+Requer Ruby 3.3 ou mais novo.
 
 ## Início rápido
 

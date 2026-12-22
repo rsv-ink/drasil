@@ -466,12 +466,20 @@ Leia as mudanças de comportamento no [CHANGELOG](CHANGELOG.md) antes de atualiz
 ## Testes
 
 ```bash
-bundle exec rspec                 # tudo
-bundle exec rubocop               # lint e segurança
-bundle exec rspec spec/unit
-bundle exec rspec spec/integration
-bundle exec bundle-audit check --update
+bundle exec rake                  # testes + lint (padrão)
+bundle exec rake ci               # tudo o que o CI roda
+bundle exec rake spec             # só os testes
+bundle exec rake spec:example     # suíte do exemplo contra este checkout
+bundle exec rake rubocop          # lint e segurança
+bundle exec rake bundle:audit     # avisos de segurança das dependências
+
+# Com o Faraday mais antigo que o gemspec aceita:
+BUNDLE_GEMFILE=gemfiles/faraday_min.gemfile bundle install
+BUNDLE_GEMFILE=gemfiles/faraday_min.gemfile bundle exec rake spec
 ```
+
+O CI roda essas mesmas tarefas: lint, avisos de dependências, testes em Ruby 3.3 e 3.4, testes
+com o Faraday mínimo e a montagem do pacote.
 
 Nos testes da sua integração, use WebMock e a classe-base real; `Drasil::Config.reset!` limpa
 a configuração global legada entre exemplos.

@@ -19,7 +19,8 @@ versões da mesma API convivem no mesmo processo.
 Leia esta seção antes de atualizar. O código v1.x continua rodando, mas os comportamentos
 abaixo mudaram.
 
-1. **Ruby mínimo 3.3** (era 2.6).
+1. **Ruby mínimo 3.3** (era 2.6). **Faraday mínimo 2.7.10** (o gemspec aceitava `>= 2.0`, mas a gem
+   não carrega abaixo de 2.7.5).
 2. **Timeout e falha de conexão levantam erros do Drasil.** Antes subia
    `Spyke::ConnectionError`; agora sobe `Drasil::TimeoutError`, `Drasil::ConnectionFailed`
    (a conexão não abriu, inclui `open_timeout`) ou `Drasil::SSLError`. Todos são
@@ -103,8 +104,10 @@ Diferenças menores de contrato:
 - **Paginação** — `total_pages`, `current_page` e `next_page?` (que aceita `has_more` quando o
   parser não informa `total_pages`).
 - **`Drasil::Config.reset!`** — limpa a configuração global, útil entre testes.
-- **CI** em GitHub Actions: Ruby 3.3 e 3.4, jobs de unit e integration, a suíte do exemplo
-  contra o código do PR RuboCop (lint e segurança) e `bundle-audit` contra o `Gemfile.lock`. Dependabot para gems e actions.
+- **CI** em GitHub Actions, com as mesmas tarefas `rake` usadas localmente: lint (RuboCop, cops
+  de lint e segurança), `bundle-audit`, testes em Ruby 3.3 e 3.4, testes com o Faraday mínimo
+  do gemspec, suíte do exemplo contra o código do PR e montagem do pacote. Execução semanal
+  agendada e Dependabot para gems e actions.
 
 ### Segurança
 

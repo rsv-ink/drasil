@@ -32,12 +32,15 @@ Gem::Specification.new do |spec|
   # Drasil overrides parts of Spyke's request pipeline, so the minor is pinned
   spec.add_dependency "spyke", "~> 7.2"
   # Used directly (Faraday.new, middlewares, class_attribute), not only through Spyke
-  spec.add_dependency "faraday", ">= 2.0", "< 3"
+  # Piso testado no CI (gemfiles/faraday_min.gemfile). Abaixo de 2.7.5 a gem nem
+  # carrega: Faraday::RequestTimeoutError não existe.
+  spec.add_dependency "faraday", ">= 2.7.10", "< 3"
   spec.add_dependency "faraday-multipart", "~> 1.0"
   spec.add_dependency "activesupport", ">= 7.0"
   # O parser é o da biblioteca padrão, direto: o comportamento (limite de
   # profundidade, sem criação de objetos) não muda com o que a aplicação carrega.
   spec.add_dependency "json", ">= 2.3"
+  spec.add_development_dependency "rake", "~> 13.0"
   spec.add_development_dependency "rspec"
   spec.add_development_dependency "byebug"
   spec.add_development_dependency "webmock"

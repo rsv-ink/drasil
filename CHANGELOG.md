@@ -104,7 +104,7 @@ Diferenças menores de contrato:
   parser não informa `total_pages`).
 - **`Drasil::Config.reset!`** — limpa a configuração global, útil entre testes.
 - **CI** em GitHub Actions: Ruby 3.2, 3.3 e 3.4, jobs de unit e integration, a suíte do exemplo
-  contra o código do PR e `bundle-audit` contra o `Gemfile.lock`.
+  contra o código do PR RuboCop (lint e segurança) e `bundle-audit` contra o `Gemfile.lock`. Dependabot para gems e actions.
 
 ### Segurança
 

@@ -425,7 +425,8 @@ Fica com a aplicação:
 - pôr prazo total onde `timeout` por leitura não basta, e teto em laços de paginação;
 - lembrar que o corpo da resposta de erro fica em `e.response[:body]`.
 
-O CI roda `bundle-audit` contra o `Gemfile.lock`.
+O CI roda RuboCop (cops de lint e de segurança) e `bundle-audit` contra o `Gemfile.lock`; o
+Dependabot abre PRs de atualização.
 
 ## Gerador
 
@@ -466,6 +467,7 @@ Leia as mudanças de comportamento no [CHANGELOG](CHANGELOG.md) antes de atualiz
 
 ```bash
 bundle exec rspec                 # tudo
+bundle exec rubocop               # lint e segurança
 bundle exec rspec spec/unit
 bundle exec rspec spec/integration
 bundle exec bundle-audit check --update

@@ -8,55 +8,14 @@ on:
 permissions:
   contents: read
 
+# Um push novo no mesmo PR cancela a execução anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  unit-tests:
-    name: Unit Tests - Ruby ${{ matrix.ruby-version }}
-    runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby-version: ['3.2', '3.3', '3.4']
-
-    steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      with:
-        persist-credentials: false
-
-    - name: Set up Ruby
-      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
-      with:
-        ruby-version: ${{ matrix.ruby-version }}
-        bundler-cache: true
-
-    - name: Run unit tests
-      run: bundle exec rspec spec/unit --format documentation
-
-  integration-tests:
-    name: Integration Tests - Ruby ${{ matrix.ruby-version }}
-    runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby-version: ['3.2', '3.3', '3.4']
-
-    steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      with:
-        persist-credentials: false
-
-    - name: Set up Ruby
-      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
-      with:
-        ruby-version: ${{ matrix.ruby-version }}
-        bundler-cache: true
-
-    - name: Run integration tests
-      run: bundle exec rspec spec/integration --format documentation
-
-  example:
-    name: Example client - Ruby 3.3
+  lint:
+    name: Lint e avisos de dependências
     runs-on: ubuntu-latest
 
     steps:
@@ -70,28 +29,42 @@ jobs:
         ruby-version: '3.3'
         bundler-cache: true
 
-    # Runs the example's own suite against this checkout of the gem, instead of
-    # the git source its Gemfile points to.
-    - name: Run the example suite
+    - name: RuboCop (lint e segurança)
+      run: bundle exec rubocop
+
+    - name: bundle-audit
+      run: bundle exec bundle-audit check --update
+
+  test:
+    name: Testes - Ruby ${{ matrix.ruby-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-version: ['3.2', '3.3', '3.4']
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        persist-credentials: false
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+      with:
+        ruby-version: ${{ matrix.ruby-version }}
+        bundler-cache: true
+
+    - name: Unit
+      run: bundle exec rspec spec/unit
+
+    - name: Integration
+      run: bundle exec rspec spec/integration
+
+    # A suíte do exemplo roda contra este checkout da gem, não contra a origem
+    # git que o Gemfile dele aponta.
+    - name: Exemplo
       working-directory: examples/payments_api_client
       env:
         BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile
       run: bundle exec rspec
-
-  dependency-audit:
-    name: Dependency advisories
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      with:
-        persist-credentials: false
-
-    - name: Set up Ruby
-      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
-      with:
-        ruby-version: '3.3'
-        bundler-cache: true
-
-    - name: Check the lockfile against the advisory database
-      run: bundle exec bundle-audit check --update

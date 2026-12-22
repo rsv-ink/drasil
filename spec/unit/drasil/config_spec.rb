@@ -9,7 +9,7 @@ RSpec.describe Drasil::Config do
       [data, metadata]
     end
   end
-  class InvalidParser; end
+  InvalidParser = Class.new
 
   describe "#add_parser" do
     context "when params are valid" do

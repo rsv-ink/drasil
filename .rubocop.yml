@@ -1,0 +1,22 @@
+# Lint e segurança, não estilo: só os departamentos que apontam defeito.
+# Formatação fica de fora para o histórico não virar um diff de aspas.
+AllCops:
+  TargetRubyVersion: 3.2
+  NewCops: enable
+  DisabledByDefault: true
+  SuggestExtensions: false
+  Exclude:
+    - "vendor/**/*"
+    - "examples/**/vendor/**/*"
+    - "lib/install/templates/**/*"
+
+Security:
+  Enabled: true
+
+Lint:
+  Enabled: true
+
+# Specs constroem classes e blocos de propósito.
+Lint/ConstantDefinitionInBlock:
+  Exclude:
+    - "spec/**/*"

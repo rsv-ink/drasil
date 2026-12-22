@@ -55,8 +55,6 @@ module Drasil
       raise Drasil::RecordNotFound, "Couldn't #{verb.to_s.upcase} #{resource} without an id"
     end
 
-    public
-
     class << self
       # Override connection to use client's connection if available
       #

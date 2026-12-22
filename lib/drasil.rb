@@ -3,7 +3,7 @@
 require_relative 'drasil/version'
 
 require 'spyke'
-require 'multi_json'
+require 'json'
 
 # Core errors
 require 'drasil/error'
@@ -77,7 +77,7 @@ module Drasil
       connection_options[:request] = request_options unless request_options.empty?
 
       Spyke::Base.connection = Faraday.new(connection_options) do |conn|
-        conn.headers = Config.headers || {}
+        conn.headers = (Config.headers || {}).to_h.dup
 
         conn.request   :multipart
         conn.request   :json

@@ -37,6 +37,9 @@ module Drasil
       end
 
       def reset!
+        # Também a conexão global: sem ela, uma classe sem cliente volta a falhar
+        # com uma mensagem clara, em vez de usar a configuração anterior.
+        Spyke::Base.connection = nil
         CONFIG_KEYS.each { |key| public_send("#{key}=", nil) }
         @registry = nil
         @middlewares = []

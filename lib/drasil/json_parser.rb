@@ -51,9 +51,10 @@ module Drasil
       return body unless body.is_a?(String)
       return nil if body.strip.empty?
 
-      MultiJson.load(body, symbolize_keys: true)
-    rescue MultiJson::ParseError => e
-      raise Drasil::ParsingError, e.message
+      JSON.parse(body, symbolize_names: true)
+    rescue JSON::ParserError, EncodingError
+      # Mensagem fixa: a do adaptador cita um trecho do corpo da resposta.
+      raise Drasil::ParsingError, 'the response body is not valid JSON'
     end
 
     # Parses the response using the appropriate parser

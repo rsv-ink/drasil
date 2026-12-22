@@ -28,7 +28,9 @@ module Drasil
     # @param headers [Hash] headers enviados em toda requisição
     # @param ssl_options [Hash, nil] repassado ao Faraday (`ssl:`)
     # @param proxy_options [Hash, String, nil] repassado ao Faraday (`proxy:`)
-    # @param timeout [Numeric, nil] segundos para a requisição inteira
+    # @param timeout [Numeric, nil] segundos para cada leitura ou escrita no socket
+    #   (semântica do Net::HTTP). Não é o tempo total da requisição: uma API que
+    #   responde aos poucos pode passar dele.
     # @param open_timeout [Numeric, nil] segundos para abrir a conexão
     # @param default_parser [Class, nil] parser usado quando nenhum caminho casa
     # @param parsers [Hash{String => Class}] parsers por caminho
@@ -49,6 +51,8 @@ module Drasil
       middlewares: []
     )
       raise ArgumentError, 'base_url cannot be blank' if base_url.blank?
+
+      ensure_no_credentials_in!(base_url.to_s)
 
       @name = name
       @base_url = base_url.to_s.dup.freeze
@@ -99,7 +103,9 @@ module Drasil
     end
 
     # Headers que valem só para as requisições feitas dentro do bloco, neste
-    # cliente e nesta thread.
+    # cliente e nesta fiber (portanto, nesta thread). Valem para todo resource
+    # do cliente. Uma relação lazy carregada depois do bloco sai sem eles:
+    # carregue-a dentro do bloco (`to_a`).
     #
     #   client.with_headers("Idempotency-Key" => key) { Charge.create(...) }
     def with_headers(headers, &block)
@@ -111,11 +117,29 @@ module Drasil
       "#<#{self.class.name} name=#{@name.inspect} base_url=#{safe_base_url.inspect}>"
     end
 
+    # Como o `inspect`: sem a conexão e sem os headers.
+    def as_json(*)
+      { 'name' => @name, 'base_url' => safe_base_url }
+    end
+
     private
 
-    # base_url sem `usuario:senha@`.
+    # base_url sem query string nem fragmento, que podem carregar uma chave.
     def safe_base_url
-      @base_url.sub(%r{\A([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@}, '\1')
+      @base_url.sub(/[?#].*\z/m, '')
+    end
+
+    # `usuario:senha@` na URL seria descartado em silêncio (os headers do
+    # cliente substituem o Basic que o Faraday monta) e apareceria em `base_url`.
+    def ensure_no_credentials_in!(url)
+      userinfo = begin
+        URI.parse(url).userinfo
+      rescue URI::InvalidURIError
+        raise ArgumentError, 'base_url is not a valid URL'
+      end
+      return if userinfo.nil?
+
+      raise ArgumentError, 'base_url cannot carry credentials (user:password@): send them in `headers`'
     end
 
     def build_connection(headers:, ssl_options:, proxy_options:, timeout:, open_timeout:)

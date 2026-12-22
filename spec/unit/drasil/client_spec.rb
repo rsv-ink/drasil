@@ -64,16 +64,28 @@ RSpec.describe Drasil::Client do
     expect(described_class.new(base_url: 'https://x.example.com').connection.ssl.verify?).to be(true)
   end
 
-  describe '#inspect' do
-    it 'shows name and base_url, and never headers or URL credentials' do
-      client = described_class.new(
+  describe 'credentials in base_url' do
+    it 'refuses user:password@, without repeating the URL in the message' do
+      expect { described_class.new(base_url: 'https://user:p4ss@x.example.com/v1') }
+        .to raise_error(ArgumentError) { |error| expect(error.message).not_to include('p4ss') }
+    end
+  end
+
+  describe '#inspect and #as_json' do
+    let(:client) do
+      described_class.new(
         name: :payments,
-        base_url: 'https://user:p4ss@x.example.com/v1',
+        base_url: 'https://x.example.com/v1?api_key=k3y@host',
         headers: { 'Authorization' => 'Bearer s3cret' }
       )
+    end
 
+    it 'shows name and base_url, and never headers or the query string' do
       expect(client.inspect).to eq('#<Drasil::Client name=:payments base_url="https://x.example.com/v1">')
-      expect(client.inspect).not_to include('s3cret', 'p4ss')
+    end
+
+    it 'serializes to the same two fields' do
+      expect(client.to_json).to eq('{"name":"payments","base_url":"https://x.example.com/v1"}')
     end
   end
 end

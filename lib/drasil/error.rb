@@ -58,8 +58,8 @@ module Drasil
       return raw unless raw.is_a?(String)
       return nil if raw.strip.empty?
 
-      MultiJson.load(raw, symbolize_keys: true)
-    rescue MultiJson::ParseError
+      JSON.parse(raw, symbolize_names: true)
+    rescue JSON::ParserError, EncodingError
       raw
     end
   end

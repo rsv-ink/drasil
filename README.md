@@ -141,6 +141,9 @@ end
   `Drasil::Error` na primeira requisição.
 - Uma classe sem cliente, num processo que não chamou `Drasil.configure`, levanta
   `Drasil::Error` dizendo o que falta.
+- `destroy`, `put`, `patch` e `delete` num registro sem id levantam `Drasil::RecordNotFound`, em
+  vez de ir para o caminho da coleção. Um resource sem a chave primária na `uri` (um singleton,
+  `uri "profile"`) não é afetado.
 - O corpo das requisições sai **sem root** (`{"name":"Ana"}`). Se a API espera root, declare
   na classe: `include_root_in_json true` (usa o nome da classe) ou `include_root_in_json :seller`.
 - Associações usam o cliente da classe associada. Se ela estiver ligada a outro cliente, a
@@ -383,6 +386,7 @@ Resumo do que a gem garante e do que fica com a aplicação.
 A gem garante:
 
 - a requisição nunca sai do esquema, host e porta da `base_url`, nem sobe de nível com `..`;
+- uma operação num registro sem id não vira uma operação na coleção;
 - credencial não aparece em mensagem de erro, `inspect`, `to_json` nem na instrumentação;
 - query string não aparece em mensagem de erro nem na instrumentação;
 - a resposta da API é tratada como dado: o JSON é decodificado pela biblioteca padrão, sem

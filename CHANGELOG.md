@@ -48,9 +48,12 @@ abaixo mudaram.
     do campo, levantam `Drasil::Error`.
 11. **`base_url` com `usuario:senha@` é recusada** em `Drasil::Client.new`. Mande a credencial
     em `headers`.
-12. **Classe de resource sem nome, ligada a um cliente, levanta `Drasil::Error`.** Classe sem
+12. **`destroy`, `put`, `patch` e `delete` num registro sem id levantam `Drasil::RecordNotFound`**
+    quando a `uri` da classe tem a chave primária. Antes iam para o caminho da coleção
+    (`User.destroy(nil)` mandava `DELETE /users`).
+13. **Classe de resource sem nome, ligada a um cliente, levanta `Drasil::Error`.** Classe sem
     cliente, num processo sem `Drasil.configure`, também (antes era `NoMethodError`).
-13. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.0, < 3`,
+14. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.0, < 3`,
     `faraday-multipart ~> 1.0`, `activesupport >= 7.0`, `json >= 2.3`. Antes só `spyke`, sem
     restrição. O JSON é decodificado pela biblioteca padrão; `multi_json` não é mais usado.
 
@@ -109,6 +112,8 @@ Resultado da auditoria de segurança feita antes do lançamento.
   com os headers do cliente, inclusive a credencial.
 - Ids e caminhos com `.` ou `..` são recusados. Antes, `find("..")` pedia a coleção pai e
   `destroy` num registro de id `..` mandava `DELETE` para ela.
+- `destroy`, `put`, `patch` e `delete` sem id não chegam mais à coleção: `Model.destroy(params[:id])`
+  com o parâmetro ausente mandava `DELETE` para a coleção inteira.
 - Query string não aparece mais em mensagem de erro, em `inspect` do cliente nem nos eventos
   `request.drasil` / `request.spyke`.
 - Erros HTTP não guardam mais os headers nem o corpo da requisição, então não levam a

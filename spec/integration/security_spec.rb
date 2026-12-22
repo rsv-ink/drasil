@@ -92,6 +92,40 @@ RSpec.describe 'Security' do
     end
   end
 
+  describe 'member operations without an id' do
+    it 'never reach the collection' do
+      [nil, '', ' ', false, []].each do |blank|
+        expect { TestApi::User.destroy(blank) }
+          .to raise_error(Drasil::RecordNotFound, "Couldn't DELETE TestApi::User without an id")
+        expect { TestApi::User.new(id: blank).destroy }.to raise_error(Drasil::RecordNotFound)
+        expect { TestApi::User.new(id: blank).put(:activate) }.to raise_error(Drasil::RecordNotFound)
+        expect { TestApi::User.new(id: blank).patch(name: 'x') }.to raise_error(Drasil::RecordNotFound)
+        expect { TestApi::User.new(id: 7).posts.new(id: blank).destroy }.to raise_error(Drasil::RecordNotFound)
+      end
+      nothing_sent
+    end
+
+    it 'still create with POST, update with PUT and reach a resource that has no id in its uri' do
+      singleton = Class.new(TestApi::Base) do
+        uri 'profile'
+        def self.name = 'Profile'
+      end
+      stub_request(:any, %r{\Ahttps://api\.example\.com/}).to_return(json(data: { id: 1 }))
+
+      TestApi::User.create(name: 'Ana')
+      TestApi::User.new(id: 1).update(name: 'Bia')
+      TestApi::User.destroy(1)
+      singleton.new.put(name: 'x')
+      singleton.new.destroy
+
+      expect(a_request(:post, api('/users'))).to have_been_made
+      expect(a_request(:put, api('/users/1'))).to have_been_made
+      expect(a_request(:delete, api('/users/1'))).to have_been_made
+      expect(a_request(:put, api('/profile'))).to have_been_made
+      expect(a_request(:delete, api('/profile'))).to have_been_made
+    end
+  end
+
   describe 'HTTP method' do
     it 'refuses anything that is not an HTTP verb' do
       expect { TestApi::User.request(:instance_eval, 'users') }.to raise_error(ArgumentError, /Unsupported HTTP method/)

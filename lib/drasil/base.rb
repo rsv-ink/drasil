@@ -35,6 +35,28 @@ module Drasil
     # `include_root_in_json true` (ou o nome do root) na classe.
     include_root_in_json false
 
+    # PUT, PATCH e DELETE num registro sem id iriam para o caminho da coleção:
+    # com `users/(:id)`, `User.destroy(nil)` viraria `DELETE /users`. Um resource
+    # sem a chave primária na `uri` (um singleton, como `profile`) não é afetado.
+    %i[put patch delete].each do |verb|
+      define_method(verb) do |action = nil, params = {}|
+        ensure_member_path!(verb) unless action.is_a?(String)
+        super(action, params)
+      end
+    end
+
+    private
+
+    def ensure_member_path!(verb)
+      return unless id.blank? && @uri_template.to_s.include?(":#{self.class.primary_key}")
+      return if self.class.method_for(:create) == verb
+
+      resource = self.class.name || self.class.superclass.name
+      raise Drasil::RecordNotFound, "Couldn't #{verb.to_s.upcase} #{resource} without an id"
+    end
+
+    public
+
     class << self
       # Override connection to use client's connection if available
       #

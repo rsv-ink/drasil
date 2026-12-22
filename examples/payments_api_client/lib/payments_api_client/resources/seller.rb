@@ -1,5 +1,9 @@
+# frozen_string_literal: true
+
 module PaymentsApiClient
-  class Seller < Drasil::Base
-    uri "sellers/(:id)"
+  module Resources
+    class Seller < Base
+      uri "sellers/(:id)"
+    end
   end
 end

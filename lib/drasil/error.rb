@@ -21,9 +21,8 @@ module Drasil
     include Failure
   end
 
-  # Raised when a client is configured in a way that cannot work, e.g. changing
-  # connection settings after the connection was built.
-  class ConfigurationError < Error
+  # Nenhum parser registrado casa com o caminho da resposta.
+  class ParserNotFoundError < Error
   end
 
   # Raised by `find` when there is nothing to build a record from: the id is
@@ -40,19 +39,9 @@ module Drasil
   #
   # @example
   #   rescue Drasil::ClientError => e
-  #     e.status #=> 402
+  #     e.response_status #=> 402
   #     e.body   #=> { error: { category: "expired_card_error" } }
   module ResponseDetails
-    # @return [Integer, nil] The HTTP status, or nil when there was no response
-    def status
-      response_status
-    end
-
-    # @return [String, nil] The response body exactly as received
-    def raw_body
-      response_body
-    end
-
     # The response body parsed as JSON with symbolized keys
     #
     # @return [Hash, Array, String, nil] The parsed body, the raw string when it

@@ -1,9 +1,7 @@
 require "spec_helper"
 
-RSpec.describe PaymentsApiClient::Seller do
-  # Resources are reached through the client, which binds them to its own
-  # connection and parser registry.
-  subject(:sellers) { PaymentsApiClient.client.sellers }
+RSpec.describe PaymentsApiClient::Resources::Seller do
+  subject(:sellers) { described_class }
 
   describe "#find" do
     context "when seller exists" do
@@ -12,7 +10,7 @@ RSpec.describe PaymentsApiClient::Seller do
           .to_return(status: 200, body: fixture("sellers/200.json"))
       end
 
-      it { expect(sellers.find("1234")).to be_a(PaymentsApiClient::Seller) }
+      it { expect(sellers.find("1234")).to be_a(described_class) }
       it { expect(sellers.find("1234").attributes).to match_fixture("sellers/200.json") }
     end
 

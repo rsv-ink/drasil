@@ -21,18 +21,10 @@ module Drasil
     # When set, this resource will use the client's connection and configuration
     class_attribute :drasil_client
 
-    # Whether this class (or an ancestor) chose its root wrapping with the
-    # `include_root_in_json` DSL. An explicit choice beats the deprecated global
-    # `Drasil::Config.include_root_in_json`.
-    class_attribute :include_root_declared, instance_accessor: false, default: false
 
-    # Request bodies are sent unwrapped by default, matching Drasil v1.x.
-    #
-    # Spyke defaults `include_root` to true; Drasil has always overridden it to
-    # keep payloads flat. Opt into root wrapping per class with the Spyke DSL
-    # (`include_root_in_json true`) or per client with
-    # `Drasil::Client.new(include_root_in_json: true)`.
-    self.include_root = false
+    # Corpo sem root por padrão, como na v1.x. Quem precisa de root declara
+    # `include_root_in_json true` (ou o nome do root) na classe.
+    include_root_in_json false
 
     class << self
       # Override connection to use client's connection if available
@@ -44,15 +36,6 @@ module Drasil
         else
           super
         end
-      end
-
-      # Sets root wrapping for this class and its subclasses
-      #
-      # @param value [Boolean, String, Symbol] true wraps in the model name, a
-      #   String/Symbol wraps in that key, false sends the body flat
-      def include_root_in_json(value)
-        self.include_root_declared = true
-        super
       end
 
       # Finds a record by id
@@ -122,74 +105,24 @@ module Drasil
         RequestHeaders.with(connection, headers, &block)
       end
 
-      delegate :each_page, to: :all
-
-      # Spyke keys the current scope by class name. Classes scoped to a client
-      # are anonymous, so they would all share the key `nil` and a query on one
-      # resource could run with the scope of another - even of another client.
-      # Anonymous classes are keyed by identity instead.
-      def current_scope=(scope)
-        return super if name
-
-        scopes = (Thread.current[:drasil_current_scopes] ||= {}.compare_by_identity)
-        scope.nil? ? scopes.delete(self) : scopes[self] = scope
-      end
-
-      def current_scope
-        return super if name
-
-        Thread.current[:drasil_current_scopes]&.[](self)
-      end
-
-      # Adds pagination to the query
-      #
-      # Uses the client's configuration for page query name if available,
-      # otherwise falls back to default behavior
-      #
-      # @param number [Integer] The page number
-      # @return [Spyke::Relation]
-      #
-      # @example
-      #   Seller.page(2).per_page(20)
+      # Filtra pela página, usando o nome de parâmetro do cliente.
       def page(number)
-        page_query_name = ConfigResolver.resolve(
-          drasil_client,
-          :page_query_name,
-          default: :page
-        )
-
-        where(Hash[page_query_name, number])
+        where(pagination_param(:page_query_name, :page) => number)
       end
 
-      # Sets the number of records per page
-      #
-      # Uses the client's configuration for per_page query name if available,
-      # otherwise falls back to default behavior
-      #
-      # @param number [Integer] The number of records per page
-      # @return [Spyke::Relation]
-      #
-      # @example
-      #   Seller.per_page(20).page(2)
+      # Define o tamanho da página, usando o nome de parâmetro do cliente.
       def per_page(number)
-        per_page_query_name = ConfigResolver.resolve(
-          drasil_client,
-          :per_page_query_name,
-          default: :per_page
-        )
-
-        where(Hash[per_page_query_name, number])
+        where(pagination_param(:per_page_query_name, :per_page) => number)
       end
 
       private
 
-      # Same request Spyke builds, plus per-request headers and Drasil's own
-      # connectivity errors.
-      #
-      # Spyke turns timeouts and refused connections into Spyke::ConnectionError,
-      # a bare StandardError outside the Faraday hierarchy every other Drasil
-      # error belongs to. Raising Drasil::TimeoutError / Drasil::ConnectionFailed
-      # keeps `rescue Faraday::Error` and `rescue Drasil::Failure` meaningful.
+      def pagination_param(key, default)
+        return drasil_client.public_send(key) if drasil_client
+
+        Config.public_send(key) || default
+      end
+
       def send_request(method, path, params)
         active_connection = connection
         extra_headers = RequestHeaders.for(active_connection)
@@ -212,30 +145,6 @@ module Drasil
       rescue Faraday::ConnectionFailed => e
         raise e.is_a?(Drasil::Failure) ? e : Drasil::ConnectionFailed.new(e)
       end
-    end
-
-    # The root wrapping in effect for this record
-    #
-    # Precedence: the client's `include_root_in_json` when the class is bound to
-    # a client; otherwise the class's own DSL; otherwise the deprecated global
-    # `Drasil::Config.include_root_in_json`; otherwise flat (the v1.x default).
-    # The global never reaches a class bound to a client.
-    def include_root
-      klass = self.class
-
-      if (client = klass.drasil_client)
-        preference = client.config.include_root_in_json
-        return preference.nil? ? super : preference
-      end
-
-      return super if klass.include_root_declared
-
-      preference = Config.include_root_in_json
-      preference.nil? ? super : preference
-    end
-
-    def include_root?
-      include_root ? true : false
     end
   end
 end

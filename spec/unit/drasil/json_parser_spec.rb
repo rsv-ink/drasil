@@ -1,71 +1,49 @@
 # frozen_string_literal: true
 
-class JsonParserSpecParser < Drasil::Parser
-  def parse
-    [@response[:data], { page: @response[:page] }]
-  end
-end
-
 RSpec.describe Drasil::JSONParser do
-  # Minimal stand-in for Faraday::Env: on_complete only touches #body and #url
-  FakeEnv = Struct.new(:body, :url)
+  let(:parser) do
+    Class.new(Drasil::Parser) do
+      def parse
+        [@response[:data], { page: @response[:page] }]
+      end
+    end
+  end
+  let(:client) { Drasil::Client.new(base_url: 'https://api.example.com', parsers: { 'users' => parser }) }
+  let(:env_class) { Struct.new(:body, :url) }
 
-  def run(body, client: nil, url: 'https://api.example.com/users/1')
-    env = FakeEnv.new(body, URI(url))
+  def run(body, client: self.client, url: 'https://api.example.com/users/1')
+    env = env_class.new(body, URI(url))
     described_class.new(->(e) { e }, client: client).on_complete(env)
     env.body
   end
 
-  context 'with a client' do
-    it "uses the client's parser registry" do
-      client = Drasil::Client.new(base_url: 'https://api.example.com')
-      client.config.add_parser('/users/*', JsonParserSpecParser)
+  it 'hands Spyke the data, metadata and errors keys' do
+    expect(run({ data: { id: 1 }, page: 3 }.to_json)).to eq(data: { id: 1 }, metadata: { page: 3 }, errors: [])
+  end
 
-      result = run({ data: { id: 1 }, page: 3 }.to_json, client: client)
+  it 'uses the global config when there is no client' do
+    Drasil::Config.add_parser('users', parser)
 
-      expect(result[:data]).to eq(id: 1)
-      expect(result[:metadata]).to eq(page: 3)
-      expect(result[:errors]).to eq([])
-    end
+    expect(run({ data: { id: 2 } }.to_json, client: nil)[:data]).to eq(id: 2)
+  end
 
-    it 'raises ParserNotFoundError when no pattern matches' do
-      client = Drasil::Client.new(base_url: 'https://api.example.com')
-      client.config.add_parser('/accounts/*', JsonParserSpecParser)
+  it 'raises ParserNotFoundError when nothing matches' do
+    expect { run({ data: {} }.to_json, url: 'https://api.example.com/accounts') }
+      .to raise_error(Drasil::ParserNotFoundError, %r{/accounts})
+    expect { run({ data: {} }.to_json, client: nil) }.to raise_error(Drasil::ParserNotFoundError)
+  end
 
-      expect { run({ data: {} }.to_json, client: client) }
-        .to raise_error(Drasil::ParserNotFoundError, %r{/users/1})
+  it 'accepts an empty, blank or nil body without calling a parser' do
+    ['', "  \n", nil].each do |body|
+      expect(run(body, url: 'https://api.example.com/accounts')).to eq(data: nil, metadata: {}, errors: [])
     end
   end
 
-  context 'without a client' do
-    it 'falls back to the global config when parsers are registered' do
-      Drasil::Config.add_parser('/users/*', JsonParserSpecParser)
-
-      result = run({ data: { id: 2 }, page: 1 }.to_json)
-
-      expect(result[:data]).to eq(id: 2)
-    end
-
-    it 'raises ParserNotFoundError when no parser registry is available' do
-      expect { run({ data: {} }.to_json) }
-        .to raise_error(Drasil::ParserNotFoundError, /No parser configuration available/)
-    end
+  it 'passes along a body another middleware already decoded' do
+    expect(run({ data: { id: 3 }, page: 1 })[:data]).to eq(id: 3)
   end
 
-  describe 'response bodies without payload' do
-    it 'accepts an empty body (204 No Content)' do
-      result = run('')
-
-      expect(result[:data]).to be_nil
-      expect(result[:metadata]).to eq({})
-    end
-
-    it 'accepts a nil body' do
-      expect(run(nil)[:data]).to be_nil
-    end
-
-    it 'raises Drasil::ParsingError for malformed JSON' do
-      expect { run('{not json') }.to raise_error(Drasil::ParsingError)
-    end
+  it 'raises Drasil::ParsingError for malformed JSON' do
+    expect { run('{not json') }.to raise_error(Drasil::ParsingError)
   end
 end

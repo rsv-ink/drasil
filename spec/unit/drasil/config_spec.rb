@@ -25,11 +25,11 @@ RSpec.describe Drasil::Config do
 
     context "when params are invalid" do
       context "when path is invalid" do
-        it "raises RegexpError" do
-          path = "?["
+        it "rejects a blank path" do
+          path = "/"
           parser = ConfigTestParser
 
-          expect { Drasil::Config.add_parser(path, parser) }.to raise_error(RegexpError)
+          expect { Drasil::Config.add_parser(path, parser) }.to raise_error(ArgumentError)
         end
       end
 

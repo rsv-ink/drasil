@@ -20,3 +20,5 @@ RSpec.configure do |config|
 end
 
 WebMock.disable_net_connect!(allow_localhost: true)
+
+PaymentsApiClient.configure(base_url: "https://api.example.com", token: "test-token")

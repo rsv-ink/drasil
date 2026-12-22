@@ -1,3 +1,4 @@
+require "{{GEM_NAMESPACE}}"
 require "webmock/rspec"
 require "support/mock_helper"
 require "support/match_fixture"
@@ -19,3 +20,5 @@ RSpec.configure do |config|
 end
 
 WebMock.disable_net_connect!(allow_localhost: true)
+
+{{GEM_MODULE}}.configure(base_url: "https://api.example.com")

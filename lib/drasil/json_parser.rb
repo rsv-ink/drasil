@@ -68,13 +68,7 @@ module Drasil
     def parse_response(url, response)
       return [nil, {}] if response.nil?
 
-      if @client
-        @client.config.parse(url, response)
-      elsif Config.parsers.present?
-        Config.parse(url, response)
-      else
-        raise ParserNotFoundError, "No parser configuration available for URL: #{url}"
-      end
+      (@client || Config).parse(url, response)
     end
   end
 end

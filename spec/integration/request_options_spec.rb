@@ -1,154 +1,160 @@
 # frozen_string_literal: true
 
-class ReqParser < Drasil::Parser
-  def parse
-    return [nil, { message: @response[:message] }] if @response.is_a?(Hash) && @response.key?(:message)
-
-    [@response, {}]
-  end
-end
-
-class ReqUser < Drasil::Base
-  uri 'users/(:id)'
-  attributes :id, :name
-
-  def self.suspend(id)
-    request(:post, "users/#{id}/suspend")
-  end
-end
-
-RSpec.describe 'Request options', type: :integration do
-  def build(base_url = 'https://api.example.com', **options)
-    client = Drasil::Client.new(base_url: base_url, **options) { |config| config.add_parser('/**', ReqParser) }
-    client.register_resource(:users, ReqUser)
-    client
-  end
-
-  let(:client) { build(headers: { 'Authorization' => 'Bearer t' }, name: :payments) }
-
+RSpec.describe 'Request options' do
   describe 'timeouts' do
-    it 'applies timeout and open_timeout to the connection' do
-      client = build(timeout: 20, open_timeout: 5)
+    it 'configures the connection with timeout and open_timeout' do
+      client = Drasil::Client.new(base_url: 'https://t.example.com', timeout: 20, open_timeout: 5)
 
       expect(client.connection.options.timeout).to eq(20)
       expect(client.connection.options.open_timeout).to eq(5)
     end
 
-    it 'leaves the adapter defaults when not informed' do
+    it 'leaves the adapter defaults alone when nothing is given' do
+      client = Drasil::Client.new(base_url: 'https://t.example.com')
+
       expect(client.connection.options.timeout).to be_nil
+      expect(client.connection.options.open_timeout).to be_nil
     end
   end
 
-  describe '#with_headers' do
-    before { stub_request(:any, /example\.com/).to_return(status: 200, body: '{"id":1}') }
+  describe 'with_headers' do
+    before { stub_request(:get, api('/users/1')).to_return(json(data: { id: 1 })) }
 
-    it 'sends the headers only inside the block, on top of the defaults' do
-      client.with_headers('Idempotency-Key' => 'abc') { client.users.create(name: 'a') }
-      client.users.create(name: 'b')
+    def sent_with(headers)
+      a_request(:get, api('/users/1')).with(headers: headers)
+    end
 
-      expect(WebMock).to have_requested(:post, 'https://api.example.com/users')
-        .with(headers: { 'Idempotency-Key' => 'abc', 'Authorization' => 'Bearer t' }).once
-      expect(WebMock).to(have_requested(:post, 'https://api.example.com/users')
-        .with { |request| request.headers['Idempotency-Key'].nil? }.once)
+    it 'adds headers to the requests made inside the block, on top of the client headers' do
+      TestApi::CLIENT.with_headers('Idempotency-Key' => 'k1') { TestApi::User.find(1) }
+
+      expect(sent_with('Idempotency-Key' => 'k1', 'Authorization' => 'Bearer client-token')).to have_been_made
+    end
+
+    it 'stops sending them after the block, even when it raises' do
+      begin
+        TestApi::CLIENT.with_headers('Idempotency-Key' => 'k1') { raise 'boom' }
+      rescue RuntimeError
+        nil
+      end
+
+      TestApi::User.find(1)
+
+      expect(a_request(:get, api('/users/1')).with { |r| r.headers.key?('Idempotency-Key') }).not_to have_been_made
     end
 
     it 'merges nested blocks and restores the outer one' do
-      client.with_headers('X-A' => '1') do
-        client.with_headers('X-B' => '2') { client.users.find(1) }
-        client.users.find(2)
+      TestApi::CLIENT.with_headers('X-A' => '1') do
+        TestApi::CLIENT.with_headers('X-B' => '2') { TestApi::User.find(1) }
+        expect(sent_with('X-A' => '1', 'X-B' => '2')).to have_been_made
+
+        WebMock.reset_executed_requests!
+        TestApi::User.find(1)
+        expect(a_request(:get, api('/users/1')).with { |r| r.headers.key?('X-B') }).not_to have_been_made
+      end
+    end
+
+    it 'is available on the resource class' do
+      TestApi::User.with_headers('X-Request-Id' => 'r1') { TestApi::User.find(1) }
+
+      expect(sent_with('X-Request-Id' => 'r1')).to have_been_made
+    end
+
+    it 'does not reach another client' do
+      other = Drasil::Client.new(base_url: 'https://o.example.com', default_parser: TestApi::EnvelopeParser)
+      resource = Class.new(Drasil::Base) do
+        self.drasil_client = other
+        uri 'things/(:id)'
+        def self.name = 'Thing'
+      end
+      stub_request(:get, 'https://o.example.com/things/1').to_return(json(data: { id: 1 }))
+
+      TestApi::CLIENT.with_headers('X-Secret' => 's') { resource.find(1) }
+
+      expect(a_request(:get, 'https://o.example.com/things/1').with { |r| r.headers.key?('X-Secret') })
+        .not_to have_been_made
+    end
+
+    it 'does not reach another thread' do
+      TestApi::CLIENT.with_headers('X-Secret' => 's') do
+        Thread.new { TestApi::User.find(1) }.join
       end
 
-      expect(WebMock).to have_requested(:get, 'https://api.example.com/users/1').with(headers: { 'X-A' => '1', 'X-B' => '2' })
-      expect(WebMock).to(have_requested(:get, 'https://api.example.com/users/2')
-        .with { |request| request.headers['X-A'] == '1' && request.headers['X-B'].nil? })
-    end
-
-    it 'does not leak into another client' do
-      other = build('https://other.example.com')
-
-      client.with_headers('X-Tenant' => 'a') { other.users.find(1) }
-
-      expect(WebMock).to(have_requested(:get, 'https://other.example.com/users/1')
-        .with { |request| request.headers['X-Tenant'].nil? })
-    end
-
-    it 'does not leak into another thread' do
-      client.with_headers('X-Tenant' => 'a') do
-        Thread.new { client.users.find(1) }.join
-      end
-
-      expect(WebMock).to(have_requested(:get, 'https://api.example.com/users/1')
-        .with { |request| request.headers['X-Tenant'].nil? })
-    end
-
-    it 'restores the headers when the block raises' do
-      expect { client.with_headers('X-A' => '1') { raise 'boom' } }.to raise_error('boom')
-
-      expect(Drasil::RequestHeaders.for(client.connection)).to be_nil
-    end
-
-    it 'is available on the resource class too' do
-      client.users.with_headers('X-A' => '1') { client.users.find(1) }
-
-      expect(WebMock).to have_requested(:get, 'https://api.example.com/users/1').with(headers: { 'X-A' => '1' })
+      expect(a_request(:get, api('/users/1')).with { |r| r.headers.key?('X-Secret') }).not_to have_been_made
     end
   end
 
-  describe 'Drasil::Base.request' do
-    it 'returns a result with status, headers, data and metadata' do
-      stub_request(:post, 'https://api.example.com/users/1/suspend')
-        .to_return(status: 202, body: '{"message":"already suspended"}', headers: { 'X-Request-Id' => 'r1' })
+  describe 'middlewares' do
+    let(:stamp) do
+      Class.new(Faraday::Middleware) do
+        def initialize(app, value = 'default')
+          super(app)
+          @value = value
+        end
 
-      result = client.users.suspend(1)
+        def on_request(env)
+          env.request_headers['X-Stamp'] = @value
+        end
+      end
+    end
 
-      expect(result).to be_a(Drasil::Result)
-      expect(result.status).to eq(202)
-      expect(result).to be_success
-      expect(result.headers['X-Request-Id']).to eq('r1')
-      expect(result.data).to be_nil
-      expect(result.metadata[:message]).to eq('already suspended')
+    it 'runs middlewares given to new or added inside the block, with their arguments' do
+      middleware = stamp
+      client = Drasil::Client.new(base_url: 'https://m.example.com', default_parser: TestApi::EnvelopeParser) do |c|
+        c.add_middleware(middleware, 'from-block')
+      end
+      stub_request(:get, 'https://m.example.com/ping').to_return(json(data: {}))
+
+      client.connection.get('ping')
+
+      expect(a_request(:get, 'https://m.example.com/ping').with(headers: { 'X-Stamp' => 'from-block' }))
+        .to have_been_made
+    end
+
+    it 'refuses a middleware after the connection is built, instead of ignoring it' do
+      client = Drasil::Client.new(base_url: 'https://m.example.com')
+
+      expect { client.add_middleware(stamp) }.to raise_error(Drasil::Error, /inside the Drasil::Client.new block/)
     end
   end
 
   describe 'instrumentation' do
-    def capture
-      events = []
-      subscriber = ActiveSupport::Notifications.subscribe('request.drasil') { |event| events << event }
+    def events
+      captured = []
+      subscriber = ActiveSupport::Notifications.subscribe('request.drasil') { |event| captured << event }
       yield
-      events
+      captured
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
-    it 'publishes request.drasil with client, resource, method, url and status' do
-      stub_request(:get, 'https://api.example.com/users/1').to_return(status: 200, body: '{"id":1}')
+    it 'publishes request.drasil with client, resource, method, path and status' do
+      stub_request(:get, api('/users/1')).to_return(json(data: { id: 1 }))
 
-      event = capture { client.users.find(1) }.first
+      payload = events { TestApi::User.find(1) }.first.payload
 
-      expect(event.payload).to include(method: :get, status: 200, client: :payments, resource: 'ReqUser', path: 'users/1')
-      expect(event.payload[:url].to_s).to eq('https://api.example.com/users/1')
-      expect(event.duration).to be >= 0
+      expect(payload).to include(client: :test_api, resource: 'TestApi::User', method: :get,
+                                 path: 'users/1', status: 200)
     end
 
-    it 'reports the status and the exception when the request fails' do
-      stub_request(:get, 'https://api.example.com/users/1').to_return(status: 500, body: '{}')
+    it 'records the status and the exception when the request fails' do
+      stub_request(:get, api('/users/1')).to_return(json({}, status: 503))
 
-      events = capture { client.users.find(1) rescue nil } # rubocop:disable Style/RescueModifier
+      captured = events do
+        TestApi::User.find(1)
+      rescue Drasil::ServerError
+        nil
+      end
 
-      expect(events.first.payload).to include(status: 500)
-      expect(events.first.payload[:exception].first).to eq('Drasil::ServerError')
+      expect(captured.first.payload).to include(status: 503)
+      expect(captured.first.payload[:exception].first).to eq('Drasil::ServerError')
     end
 
-    it 'still publishes request.spyke' do
-      stub_request(:get, 'https://api.example.com/users/1').to_return(status: 200, body: '{"id":1}')
-      seen = []
-      subscriber = ActiveSupport::Notifications.subscribe('request.spyke') { |*args| seen << args.last }
+    it 'never puts header values in the payload' do
+      stub_request(:get, api('/users/1')).to_return(json(data: { id: 1 }))
 
-      client.users.find(1)
+      payload = events { TestApi::CLIENT.with_headers('X-Secret' => 's3cret') { TestApi::User.find(1) } }.first.payload
 
-      expect(seen.first).to include(method: :get, status: 200)
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
+      expect(payload.to_s).not_to include('client-token', 's3cret')
     end
   end
 end

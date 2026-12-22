@@ -8,8 +8,6 @@ Dir[File.join(__dir__, 'support', '**', '*.rb')].sort.each { |f| require f }
 
 RSpec.configure do |config|
   # Include helpers
-  config.include ClientHelper
-  config.include StubHelper
 
   # Drasil::Config is a global singleton and Drasil::Base holds process-wide
   # state, so each example starts from a clean slate.

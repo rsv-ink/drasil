@@ -1,64 +1,49 @@
 # frozen_string_literal: true
 
 RSpec.describe Drasil::UrlPattern do
-  describe '#match?' do
-    # pattern => { url => expected }
-    {
-      '/users/:id' => {
-        '/users/1' => true,
-        'https://api.example.com/users/1' => true,
-        'https://api.example.com/v1/users/1' => true,
-        'https://api.example.com/users/1?full=true' => true,
-        '/users' => false,
-        '/users_archive/1' => false
-      },
-      '/users/*' => {
-        '/users' => true,
-        '/users/1' => true,
-        'https://api.example.com/v1/users/abc' => true,
-        '/usersXYZ' => false,
-        '/admin/users_backup' => false,
-        '/accounts/1' => false
-      },
-      '/users/**' => {
-        '/users/1/posts/2' => true,
-        '/users' => false
-      },
-      '/sellers/:id/' => {
-        # a trailing slash keeps the historical prefix behaviour
-        'https://example.com/sellers/582381cc/balances/?query=John' => true,
-        '/sellers/582381cc/' => true
-      }
-    }.each do |pattern, expectations|
-      context "with pattern #{pattern.inspect}" do
-        expectations.each do |url, expected|
-          it "returns #{expected} for #{url.inspect}" do
-            expect(described_class.new(pattern).match?(url)).to eq(expected)
-          end
-        end
-      end
-    end
+  def match?(pattern, url)
+    described_class.new(pattern).match?(url)
+  end
 
-    it 'returns false for a nil url' do
-      expect(described_class.new('/users/:id').match?(nil)).to be false
+  [
+    ['sellers',              '/v1/sellers',                               true],
+    ['sellers',              'https://api.example.com/v1/sellers?page=2', true],
+    ['/sellers',             '/v1/sellers/1/balances',                    true],
+    ['sellers',              '/v1/sellers_archive',                       false],
+    ['sellers',              '/v1/resellers',                             false],
+    ['sellers/:id',          '/v1/sellers/1',                             true],
+    ['sellers/:id',          '/v1/sellers',                               false],
+    ['sellers/:id/balances', '/v1/sellers/1/balances',                    true],
+    ['sellers/:id/balances', '/v1/sellers/1',                             false],
+    ['sellers/:id/balances', '/v1/sellers/1/2/balances',                  false],
+    ['users:search',         '/v1/users:search',                          true],
+    ['users:search',         '/v1/users/search',                          false],
+    ['reports(v2)',          '/reports(v2)',                              true],
+    ['a.b',                  '/axb',                                      false]
+  ].each do |pattern, url, expected|
+    it "#{pattern.inspect} #{expected ? 'matches' : 'does not match'} #{url}" do
+      expect(match?(pattern, url)).to be(expected)
     end
   end
 
-  describe '#initialize' do
-    it 'raises ArgumentError when the pattern is blank' do
-      expect { described_class.new(nil) }.to raise_error(ArgumentError)
-      expect { described_class.new('') }.to raise_error(ArgumentError)
-    end
+  it 'ignores host, query string and fragment' do
+    expect(match?('sellers', 'https://sellers.example.com/v1/buyers?next=/sellers#sellers')).to be(false)
+  end
 
-    it 'raises RegexpError for a malformed pattern' do
-      expect { described_class.new('?[') }.to raise_error(RegexpError)
-    end
+  it 'rejects a blank pattern' do
+    expect { described_class.new('') }.to raise_error(ArgumentError, /blank/)
+    expect { described_class.new('/') }.to raise_error(ArgumentError, /blank/)
+    expect { described_class.new(nil) }.to raise_error(ArgumentError, /blank/)
+  end
 
-    it 'treats regex metacharacters as literals' do
-      pattern = described_class.new('/users.json')
+  it 'rejects wildcards, pointing to the alternatives' do
+    expect { described_class.new('/users/*') }.to raise_error(ArgumentError, /default_parser/)
+  end
 
-      expect(pattern.match?('/users.json')).to be true
-      expect(pattern.match?('/usersXjson')).to be false
-    end
+  it 'matches a long hostile path in linear time' do
+    pattern = described_class.new('a/:x/b/:y/c')
+    path = "/#{'a/' * 20_000}"
+
+    expect { Timeout.timeout(1) { pattern.match?(path) } }.not_to raise_error
   end
 end

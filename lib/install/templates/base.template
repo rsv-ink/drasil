@@ -1,0 +1,10 @@
+# frozen_string_literal: true
+
+module {{GEM_MODULE}}
+  module Resources
+    # Classe-base dos resources desta API. {{GEM_MODULE}}.configure liga o
+    # cliente aqui, e todas as subclasses herdam.
+    class Base < Drasil::Base
+    end
+  end
+end

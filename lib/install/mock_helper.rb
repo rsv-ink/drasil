@@ -1,11 +1,9 @@
 module MockHelper
-  def mock_request(*args, base_url: Drasil::Config.base_url)
-    args[1] = "#{base_url}#{args[1]}"
-
-    WebMock.stub_request(*args)
+  def mock_request(method, path, base_url: "https://api.example.com")
+    WebMock.stub_request(method, "#{base_url}#{path}")
   end
 
   def fixture(path)
-    File.read("spec/fixtures/#{path}")
+    File.read(File.join("spec/fixtures", path))
   end
 end

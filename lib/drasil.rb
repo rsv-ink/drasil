@@ -7,15 +7,12 @@ require 'multi_json'
 
 # Core errors
 require 'drasil/error'
-require 'drasil/errors/parser_not_found_error'
-require 'drasil/errors/resource_not_registered_error'
 
 # Configuration and parsing
 require 'drasil/config'
-require 'drasil/config_resolver'
 require 'drasil/parser'
-require 'drasil/url_matcher'
 require 'drasil/url_pattern'
+require 'drasil/parser_registry'
 
 # Middleware
 require 'drasil/response/raise_error'
@@ -26,7 +23,6 @@ require 'drasil/request_headers'
 require 'drasil/result'
 
 # Client-based architecture
-require 'drasil/client/context'
 require 'drasil/client'
 
 # Rails integration
@@ -47,11 +43,15 @@ module Drasil
     #   end
     #
     # @example New way (recommended)
-    #   client = Drasil::Client.new(
+    #   CLIENT = Drasil::Client.new(
     #     base_url: "https://api.example.com",
-    #     headers: { "Authorization" => "Bearer token" }
+    #     headers: { "Authorization" => "Bearer token" },
+    #     default_parser: DefaultParser
     #   )
-    #   client.register_resource(:sellers, Seller, parser: SellerParser, parser_path: "/sellers/*")
+    #
+    #   class ApplicationResource < Drasil::Base
+    #     self.drasil_client = CLIENT
+    #   end
     #
     # @yieldparam config [Drasil::Config] The global configuration object
     def configure
@@ -61,8 +61,11 @@ module Drasil
 
       raise Error.new('No parsers have been registered.') if Config.parsers.blank?
 
-      # Config.include_root_in_json is read by Drasil::Base at request time, and
-      # only by resources that are not bound to a client.
+      # Como na v1.x, a flag global não muda o corpo das requisições.
+      if Config.include_root_in_json
+        warn '[Drasil] config.include_root_in_json has no effect; ' \
+             'declare `include_root_in_json true` in the resource class instead.'
+      end
 
       connection_options = {
         url: Config.base_url
@@ -109,12 +112,17 @@ module Drasil
           end
 
           # After (recommended):
-          client = Drasil::Client.new(
+          CLIENT = Drasil::Client.new(
             base_url: "https://api.example.com",
-            headers: { "Authorization" => "Bearer token" }
+            headers: { "Authorization" => "Bearer token" },
+            default_parser: DefaultParser
           )
-          client.register_resource(:sellers, Seller, parser: SellerParser, parser_path: "/sellers/*")
-          client.sellers.find("123")
+
+          class ApplicationResource < Drasil::Base
+            self.drasil_client = CLIENT
+          end
+
+          # Model.find, Model.where etc. stay exactly as they are.
 
         See migration guide: https://github.com/rsv-ink/drasil/blob/main/README.md#guia-de-migração
 

@@ -32,10 +32,5 @@ module Drasil
       @status = status
       @headers = headers || {}
     end
-
-    # @return [Boolean] true for a 2xx status
-    def success?
-      status.to_i.between?(200, 299)
-    end
   end
 end

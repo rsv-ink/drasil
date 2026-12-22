@@ -11,7 +11,9 @@ module {{GEM_MODULE}}
     # O cliente desta API, depois de `configure`.
     attr_reader :client
 
-    # Chame uma vez, no boot da aplicação:
+    # Chame uma vez, no boot da aplicação. O cliente vale para o processo
+    # inteiro: não chame de novo por requisição para trocar de credencial
+    # (use `client.with_headers` para isso).
     #
     #   {{GEM_MODULE}}.configure(
     #     base_url: ENV.fetch("{{GEM_ENV}}_BASE_URL"),
@@ -26,6 +28,8 @@ module {{GEM_MODULE}}
         base_url: base_url,
         headers: headers,
         # Sem timeout, uma API lenta prende a thread pelo padrão do adapter (60 s).
+        # `timeout` vale para cada leitura do socket, não para a requisição
+        # inteira: quem precisa de um teto total põe o próprio prazo por fora.
         open_timeout: 5,
         timeout: 20,
         default_parser: Parsers::DefaultParser,

@@ -21,5 +21,10 @@ Gem::Specification.new do |spec|
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
+  spec.metadata = { "allowed_push_host" => "https://rubygems.pkg.github.com/rsv-ink", "rubygems_mfa_required" => "true" }
+
+  # Vem do repositório git (veja o Gemfile): a aplicação que usar esta gem
+  # declara a mesma origem, nunca só o nome.
+  spec.add_dependency "drasil", "~> 2.0"
   spec.add_development_dependency "rspec"
 end

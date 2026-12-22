@@ -7,5 +7,11 @@
 /spec/reports/
 /tmp/
 
+# Credenciais nunca entram no repositório
+.env
+.env.*
+*.pem
+*.key
+
 # Debug session history
 .byebug_history

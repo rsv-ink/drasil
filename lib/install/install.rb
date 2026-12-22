@@ -20,29 +20,24 @@ replacements = {
   '{{GEM_ENV}}' => gem_namespace.upcase
 }
 
-render = lambda do |template, destination|
-  if File.exist?(destination)
-    puts "Skip #{destination} (already exists)"
-    next
-  end
+# Cria o arquivo só se nada existir no caminho. EXCL não segue link simbólico
+# nem sobrescreve: um link deixado no destino não leva a escrita para fora.
+write_new = lambda do |destination, contents|
+  FileUtils.mkdir_p(File.dirname(destination))
+  File.open(destination, File::WRONLY | File::CREAT | File::EXCL, 0o644) { |file| file.write(contents) }
+  puts "Add #{destination}"
+rescue Errno::EEXIST
+  puts "Skip #{destination} (already exists)"
+end
 
+render = lambda do |template, destination|
   contents = File.read(File.join(install_folder, 'templates', template))
   replacements.each { |placeholder, value| contents = contents.gsub(placeholder, value) }
-
-  FileUtils.mkdir_p(File.dirname(destination))
-  File.write(destination, contents)
-  puts "Add #{destination}"
+  write_new.call(destination, contents)
 end
 
 copy = lambda do |source, destination|
-  if File.exist?(destination)
-    puts "Skip #{destination} (already exists)"
-    next
-  end
-
-  FileUtils.mkdir_p(File.dirname(destination))
-  FileUtils.copy(File.join(install_folder, source), destination)
-  puts "Add #{destination}"
+  write_new.call(destination, File.binread(File.join(install_folder, source)))
 end
 
 render.call('gem_name.template', "lib/#{gem_namespace}.rb")

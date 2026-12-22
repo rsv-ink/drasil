@@ -8,6 +8,16 @@ Gem::Specification.new do |spec|
   spec.version = Drasil::VERSION
   spec.authors = ["Lucas Sousa", "João Alves"]
   spec.email = ["joao.alves@reserva.ink"]
+  spec.homepage = "https://github.com/rsv-ink/drasil"
+
+  spec.metadata = {
+    "source_code_uri" => "https://github.com/rsv-ink/drasil",
+    "changelog_uri" => "https://github.com/rsv-ink/drasil/blob/main/CHANGELOG.md",
+    # A gem é distribuída pelo repositório git. Com o host de push restrito ao da
+    # organização, um `gem push` nunca a publica no rubygems.org por engano.
+    "allowed_push_host" => "https://rubygems.pkg.github.com/rsv-ink",
+    "rubygems_mfa_required" => "true"
+  }
 
   # The oldest Ruby the suite runs on in CI
   spec.required_ruby_version = ">= 3.2.0"
@@ -25,8 +35,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency "faraday", ">= 2.0", "< 3"
   spec.add_dependency "faraday-multipart", "~> 1.0"
   spec.add_dependency "activesupport", ">= 7.0"
-  spec.add_dependency 'multi_json', '~> 1.15'
+  # O parser é o da biblioteca padrão, direto: o comportamento (limite de
+  # profundidade, sem criação de objetos) não muda com o que a aplicação carrega.
+  spec.add_dependency "json", ">= 2.3"
   spec.add_development_dependency "rspec"
   spec.add_development_dependency "byebug"
   spec.add_development_dependency "webmock"
+  spec.add_development_dependency "bundler-audit"
 end

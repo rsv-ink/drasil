@@ -220,6 +220,7 @@ end
 | 422 | `Drasil::UnprocessableEntityError` | `Faraday::UnprocessableEntityError` |
 | 429 | `Drasil::TooManyRequestsError` | `Drasil::ClientError` |
 | outro 4xx | `Drasil::ClientError` | `Faraday::ClientError` |
+| 3xx (redirecionamentos não são seguidos) | `Drasil::RedirectError` | `Faraday::Error` |
 | 5xx | `Drasil::ServerError` | `Faraday::ServerError` |
 | leitura ou escrita passou do `timeout` | `Drasil::TimeoutError` | `Faraday::TimeoutError` |
 | conexão não abriu (inclui `open_timeout`) | `Drasil::ConnectionFailed` | `Faraday::ConnectionFailed` |

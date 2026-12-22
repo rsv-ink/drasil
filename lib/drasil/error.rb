@@ -116,6 +116,12 @@ module Drasil
   class ServerError < Faraday::ServerError
   end
 
+  # Raised in case of a 3xx response. Drasil does not follow redirects: following
+  # one could carry the client's credentials to another host, and treating it as
+  # success would report an operation the API did not perform.
+  class RedirectError < Faraday::Error
+  end
+
   # Raised when the request times out before a response arrives.
   class TimeoutError < Faraday::TimeoutError
   end
@@ -139,7 +145,7 @@ module Drasil
   [
     BadRequestError, UnauthorizedError, ForbiddenError, ResourceNotFound, ProxyAuthError,
     RequestTimeoutError, ConflictError, UnprocessableEntityError, ClientError, ServerError,
-    TimeoutError, NilStatusError, ConnectionFailed, SSLError, ParsingError
+    TimeoutError, NilStatusError, ConnectionFailed, SSLError, ParsingError, RedirectError
   ].each do |error_class|
     error_class.include(Failure)
     error_class.include(ResponseDetails)

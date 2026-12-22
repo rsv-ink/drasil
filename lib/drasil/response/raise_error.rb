@@ -39,6 +39,8 @@ module Drasil
         when 407
           # mimic the behavior that we get with proxy requests with HTTPS
           raise Drasil::ProxyAuthError.new(%(407 "Proxy Authentication Required"), response_values(env))
+        when 300...400
+          raise Drasil::RedirectError.new(message_for(env), response_values(env))
         when ClientErrorStatuses
           raise STATUS_ERRORS.fetch(status, Drasil::ClientError).new(message_for(env), response_values(env))
         when ServerErrorStatuses

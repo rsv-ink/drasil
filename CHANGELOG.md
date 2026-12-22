@@ -53,7 +53,10 @@ abaixo mudaram.
     (`User.destroy(nil)` mandava `DELETE /users`).
 13. **Classe de resource sem nome, ligada a um cliente, levanta `Drasil::Error`.** Classe sem
     cliente, num processo sem `Drasil.configure`, também (antes era `NoMethodError`).
-14. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.0, < 3`,
+14. **Respostas 3xx levantam `Drasil::RedirectError`.** Antes um redirecionamento era tratado
+    como sucesso: um `destroy` respondido com 302 voltava sem erro, como se tivesse apagado.
+    Redirecionamentos continuam não sendo seguidos.
+15. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.0, < 3`,
     `faraday-multipart ~> 1.0`, `activesupport >= 7.0`, `json >= 2.3`. Antes só `spyke`, sem
     restrição. O JSON é decodificado pela biblioteca padrão; `multi_json` não é mais usado.
 

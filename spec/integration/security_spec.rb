@@ -126,6 +126,22 @@ RSpec.describe 'Security' do
     end
   end
 
+  describe 'redirects' do
+    [301, 302, 303, 304, 307, 308].each do |status|
+      it "does not follow a #{status} nor report it as success" do
+        stub_request(:any, api('/users/1'))
+          .to_return(status: status, headers: { 'Location' => 'https://evil.example.org/x' })
+
+        expect { TestApi::User.new(id: 1).destroy }.to raise_error(Drasil::RedirectError) { |error|
+          expect(error.response_status).to eq(status)
+          expect(error).to be_a(Drasil::Failure).and be_a(Faraday::Error)
+        }
+        expect { TestApi::User.find(1) }.to raise_error(Drasil::RedirectError)
+        expect(a_request(:any, %r{\Ahttps?://evil})).not_to have_been_made
+      end
+    end
+  end
+
   describe 'HTTP method' do
     it 'refuses anything that is not an HTTP verb' do
       expect { TestApi::User.request(:instance_eval, 'users') }.to raise_error(ArgumentError, /Unsupported HTTP method/)

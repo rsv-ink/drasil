@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.name = "drasil"
   spec.summary = "Base Drasil to create api clients."
   spec.version = Drasil::VERSION
-  spec.authors = ["Drasil contributors"]
+  spec.authors = ["Lucas Sousa", "João Alves"]
   spec.homepage = "https://github.com/rsv-ink/drasil"
 
   spec.metadata = {

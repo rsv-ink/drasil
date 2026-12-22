@@ -5,7 +5,7 @@ require_relative "lib/library_api_client/version"
 Gem::Specification.new do |spec|
   spec.name = "library_api_client"
   spec.version = LibraryApiClient::VERSION
-  spec.authors = ["Drasil contributors"]
+  spec.authors = ["Lucas Sousa", "João Alves"]
 
   spec.summary = "Library API Client"
 

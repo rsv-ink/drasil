@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Lucas Sousa", "João Alves"]
   spec.email = ["joao.alves@reserva.ink"]
 
-  # Faraday 2 requires >= 3.0 and ActiveSupport 8 requires >= 3.2
+  # The oldest Ruby the suite runs on in CI
   spec.required_ruby_version = ">= 3.2.0"
 
   # Specify which files should be added to the gem when it is released.
@@ -23,7 +23,12 @@ Gem::Specification.new do |spec|
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "spyke"
+  # Drasil overrides parts of Spyke's request pipeline, so the minor is pinned
+  spec.add_dependency "spyke", "~> 7.2"
+  # Used directly (Faraday.new, middlewares, class_attribute), not only through Spyke
+  spec.add_dependency "faraday", ">= 2.0", "< 3"
+  spec.add_dependency "faraday-multipart", "~> 1.0"
+  spec.add_dependency "activesupport", ">= 7.0"
   spec.add_dependency 'multi_json', '~> 1.15'
   spec.add_development_dependency "rspec"
   spec.add_development_dependency "byebug"

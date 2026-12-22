@@ -4,7 +4,9 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: "*"
+
+permissions:
+  contents: read
 
 jobs:
   unit-tests:
@@ -17,10 +19,10 @@ jobs:
         ruby-version: ['3.2', '3.3', '3.4']
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Set up Ruby
-      uses: ruby/setup-ruby@v1
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
       with:
         ruby-version: ${{ matrix.ruby-version }}
         bundler-cache: true
@@ -38,13 +40,34 @@ jobs:
         ruby-version: ['3.2', '3.3', '3.4']
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Set up Ruby
-      uses: ruby/setup-ruby@v1
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
       with:
         ruby-version: ${{ matrix.ruby-version }}
         bundler-cache: true
 
     - name: Run integration tests
       run: bundle exec rspec spec/integration --format documentation
+
+  example:
+    name: Example client - Ruby 3.3
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+      with:
+        ruby-version: '3.3'
+        bundler-cache: true
+
+    # Runs the example's own suite against this checkout of the gem, instead of
+    # the git source its Gemfile points to.
+    - name: Run the example suite
+      working-directory: examples/payments_api_client
+      env:
+        BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile
+      run: bundle exec rspec

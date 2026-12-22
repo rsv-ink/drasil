@@ -5,456 +5,148 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - 2026-03-12
-
-### 🎉 Mudanças Importantes
-
-Esta versão introduz uma **arquitetura baseada em cliente**, abandonando o padrão singleton global para suportar múltiplos clientes de API simultaneamente. Esta é uma grande melhoria arquitetural que habilita multi-tenancy, thread-safety e a capacidade de usar diferentes versões de API lado a lado.
-
-### 📋 Sumário Executivo
-
-**O que mudou:**
-- ✅ Nova classe `Drasil::Client` para criar instâncias isoladas de clientes de API
-- ✅ Suporte a múltiplos clientes simultâneos com configurações independentes
-- ✅ Arquitetura thread-safe sem estado global compartilhado
-- ✅ `Drasil::Client::Context` unifica configuração, parsers e recursos em um só lugar
-- ✅ `Drasil::ConfigResolver` implementa fallback inteligente de configuração
-- ✅ CI/CD com GitHub Actions testando em Ruby 3.2, 3.3 e 3.4
-- ✅ 189 testes passando, incluindo operações de escrita e formato do corpo das requisições
-- ✅ README completamente reescrito com guias e exemplos
-- ⚠️ `Drasil.configure` agora deprecated (mas ainda funciona)
-
-**Impacto de Breaking Changes:**
-- ✅ Código v1.x continua funcionando com avisos de descontinuação
-- ✅ Formato do corpo das requisições preservado (sem root por padrão, como na v1.x)
-- ✅ Migração gradual recomendada, mas não obrigatória
-- ⚠️ **Mudanças de comportamento** (verificadas por comparação direta com a v1.x):
-  1. `parser_path` passou a casar caminhos com precisão — `/users/*` não combina mais com
-     `/usersXYZ` nem `/admin/users_backup` — e o parser mais específico ganha independente
-     da ordem de registro. Quem dependia do casamento frouxo precisa revisar os padrões.
-  2. `config.include_root_in_json = true` no `Drasil.configure` **era ignorado** na v1.x
-     (o corpo saía sempre sem root) e agora é aplicado de fato. Quem tinha essa flag
-     ligada passa a enviar `{"user" => {...}}`; para manter o corpo da v1.x, remova a flag
-     ou defina `false`.
-  3. `page(n)`/`per_page(n)` sem client e sem configuração global geravam a chave `nil`
-     (`{ nil => 2 }`, produzindo `?=2` na URL) e agora usam `:page`/`:per_page`.
-
-
-### ✨ Adicionado
-
-#### Componentes Principais
-
-- **`Drasil::Client`** - Classe principal para criar instâncias isoladas de clientes de API
-  - Suporta múltiplos clientes simultâneos com configurações independentes
-  - Cada cliente possui seu próprio contexto, parsers, middlewares e recursos
-  - Thread-safe através de isolamento de estado por instância
-  - Suporte a configuração via parâmetros ou bloco de configuração
-
-- **`Drasil::Client::Context`** - Contexto unificado do cliente
-  - Gerencia configuração, parsers, middlewares e registro de recursos
-  - Substitui a abordagem anterior com `Configuration` e `ResourceRegistry` separados
-  - API simplificada e mais coesa para gerenciamento de componentes do cliente
-  - Métodos: `add_parser`, `add_middleware`, `register_resource`, `find_parser`
-
-- **`Drasil::ConfigResolver`** - Resolvedor de configuração com fallback
-  - Implementa cadeia de precedência: cliente → global → padrão
-  - Garante retrocompatibilidade com configuração global
-  - Encapsula lógica de resolução de configuração em um único local
-
-#### Classes de Erro
-
-- **`Drasil::ParserNotFoundError`** - Lançado quando nenhum parser é encontrado para um padrão de URL
-- **`Drasil::ResourceNotFoundError`** - Lançado quando um recurso não é encontrado no registro
-
-#### Funcionalidades
-
-- **Suporte a Múltiplos Clientes** - Execute múltiplos clientes de API simultaneamente
-  ```ruby
-  payments = Drasil::Client.new(base_url: "https://api.payment-provider.com")
-  storefront = Drasil::Client.new(base_url: "https://api.store-platform.com")
-  crm = Drasil::Client.new(base_url: "https://api.crm-provider.com")
-  ```
-
-- **Suporte a Múltiplas Versões** - Use diferentes versões da mesma API lado a lado
-  ```ruby
-  api_v1 = Drasil::Client.new(base_url: "https://api.example.com/v1")
-  api_v2 = Drasil::Client.new(base_url: "https://api.example.com/v2")
-  ```
-
-- **Multi-Tenancy Melhorado** - Cada tenant pode ter seu próprio cliente com credenciais isoladas
-- **Arquitetura Thread-Safe** - Sem estado global compartilhado entre clientes
-- **Melhor Testabilidade** - Mais fácil de testar com instâncias de cliente isoladas
-
-### 🔄 Modificado
-
-#### Mudanças Incompatíveis (com retrocompatibilidade)
-
-- **`Drasil::Config`** - Permanece como singleton de nível de classe para retrocompatibilidade
-  - Ainda funciona com `Drasil.configure`, mas agora mostra avisos de descontinuação
-
-- **`Drasil::Base`** - Aprimorado para suportar operações conscientes de cliente
-  - Adicionado atributo de classe `drasil_client`
-  - Método `connection` agora verifica primeiro a conexão específica do cliente
-  - Métodos `page()` e `per_page()` usam configuração do cliente quando disponível
-  - Volta para configuração global e, por fim, para o default (`:page` / `:per_page`)
-  - `include_root_in_json` continua sendo o DSL do Spyke; a opção
-    `Drasil::Client.new(include_root_in_json:)` é aplicada aos resources registrados
-    no cliente, e o default segue sendo **sem root**, igual à v1.x
-
-- **`Drasil::JSONParser`** - Agora aceita injeção de cliente
-  - Construtor modificado: `initialize(app, options = {})` onde `options[:client]` é o cliente opcional
-  - Usa o registro de parsers do cliente quando disponível
-  - Volta para `Config.parse` global para retrocompatibilidade
-  - Tratamento de erros melhorado com `ParserNotFoundError`
-
-#### Mudanças Não Incompatíveis
-
-- **Documentação Melhorada** - README abrangente com exemplos para todas as funcionalidades
-- **Mensagens de Erro Melhores** - Mensagens de erro mais descritivas com contexto útil
-- **Organização do Código** - Melhor separação de responsabilidades com nova estrutura de componentes
-
-### ⚠️ Descontinuado
-
-- **`Drasil.configure`** - Método de configuração global
-  - **Razão**: Padrão singleton não suporta múltiplos clientes ou thread-safety
-  - **Migração**: Use `Drasil::Client.new` ao invés
-  - **Aviso de Descontinuação**: Mostra instruções de migração detalhadas quando usado
-
-  ```ruby
-  # Descontinuado (v1.x)
-  Drasil.configure do |config|
-    config.base_url = "https://api.example.com"
-  end
-
-  # Nova abordagem (v2.0+)
-  client = Drasil::Client.new(base_url: "https://api.example.com")
-  ```
-
-- **Padrão de uso global do `Drasil::Config`**
-  - **Razão**: Estado global impede múltiplos clientes
-  - **Migração**: Use configuração específica do cliente
-
-### 🐛 Correções de Bugs
-
-- Corrigidos problemas de thread-safety causados pelo padrão singleton global
-- Corrigida poluição do registro de parsers entre testes
-- Corrigidos problemas de compartilhamento de conexão quando múltiplos clientes de API eram necessários
-- Operações de escrita (`create`, `save`, `update`, `to_params`) em resources registrados
-  via `register_resource` levantavam `ArgumentError: Class name cannot be blank`; a classe
-  escopada agora delega `model_name` à classe original
-- Corpo das requisições voltou ao formato da v1.x (sem root por padrão) — o refactor havia
-  reativado, sem aviso, o encapsulamento default do Spyke
-- `page()`/`per_page()` sem client e sem configuração global geravam `{ nil => n }`;
-  agora caem corretamente no default (`:page` / `:per_page`)
-- `parser_path` deixou de casar caminhos parecidos por acidente (`/users/*` não combina mais
-  com `/usersXYZ` nem `/admin/users_backup`) e a escolha do parser não depende mais da ordem
-  de registro
-- `Drasil.configure` sem `headers` levantava `NoMethodError`
-- `Drasil::Config.add_middleware` levantava `NoMethodError` em toda chamada (inicializava um Hash)
-- Corpo de resposta vazio (204) não levanta mais `MultiJson::ParseError`; JSON malformado agora
-  vira `Drasil::ParsingError`
-- `Drasil::Config.parsers` retornava `nil` antes do primeiro `add_parser` e agora retorna `{}`
-- `Drasil::Config.parse` sem padrão correspondente levantava `StandardError` com a mensagem
-  "Parser not found"; agora levanta `Drasil::ParserNotFoundError` (que também é `StandardError`)
-  com a URL na mensagem
-
-### 🚀 Performance
-
-- Reduzida pegada de memória por instância de cliente
-- Melhorado throughput de requisições com conexões isoladas
-- Melhor gerenciamento de recursos com classes com escopo
-- Eliminada sobrecarga de lookup de estado global em caminhos críticos
-
-### 🚢 CI/CD
-
-- **GitHub Actions Workflow** (`.github/workflows/ci.yml`)
-  - Execução automática de testes em múltiplas versões do Ruby (3.2, 3.3, 3.4)
-  - Validação de build em diferentes ambientes
-  - Executado em pull requests e pushes para main
-  - Garante qualidade do código antes de merge
-
-### 📚 Documentação
-
-- **Novo README** - Completamente reescrito com:
-  - Guia de início rápido
-  - Exemplos abrangentes para todas as funcionalidades
-  - Guia de migração da v1.x para v2.0
-  - Tópicos avançados: SSL/mTLS, proxies, paginação, tratamento de erros
-  - Guia de testes com exemplos de WebMock
-  - Recomendações de estrutura de projeto
-
-- **CHANGELOG** - Adicionado este changelog abrangente
-- **Documentação YARD** - Todas as APIs públicas documentadas com exemplos
-- **Comentários de Código** - Melhorada documentação inline
-
-### 🧪 Testes
-
-- **109 Testes Passando** - Cobertura completa de testes para nova arquitetura
-
-- **Testes de Integração** (`spec/integration/multi_client_spec.rb`)
-  - Cenários completos de múltiplos clientes simultâneos
-  - Validação de isolamento entre clientes
-  - Testes de diferentes configurações coexistindo
-
-- **Testes Unitários Organizados** (movidos para `spec/unit/`)
-  - `spec/unit/drasil/client_spec.rb` - Testa inicialização e API do cliente
-  - `spec/unit/drasil/client/context_spec.rb` - Testa gerenciamento de contexto
-  - `spec/unit/drasil/config_spec.rb` - Testa configuração global (deprecated)
-  - `spec/unit/errors/error_spec.rb` - Testa classes de erro
-  - `spec/unit/drasil/url_matcher_spec.rb` - Testa matching de URLs
-
-- **Helpers de Teste Reutilizáveis** (`spec/support/helpers/`)
-  - `client_helper.rb` - Helpers para criação de clientes de teste
-  - `stub_helper.rb` - Helpers para stubbing de requests HTTP
-
-- **Shared Examples** (`spec/support/shared_examples/`)
-  - `parser_behavior.rb` - Comportamento esperado de parsers
-  - `resource_behavior.rb` - Comportamento esperado de recursos
-
-- **Testes de Retrocompatibilidade** - Garante que código v1.x ainda funciona com avisos
-- **Testes de Thread-Safety** - Valida uso concorrente de clientes
-- **Mocking com WebMock** - Todos os testes HTTP mockados para rapidez e confiabilidade
-
-### 💔 Mudanças Incompatíveis
-
-**Nenhuma** - Apesar de ser uma versão major, a retrocompatibilidade é mantida através de uma camada de descontinuação. Todo código v1.x continua a funcionar com avisos de descontinuação.
-
-### 📦 Dependências
-
-Sem mudanças nas dependências de runtime:
-- `spyke` - Ainda a fundação para interface similar ao ActiveRecord
-- `multi_json` (~> 1.15) - Parsing de JSON
-- `faraday` - Cliente HTTP (via dependência do spyke)
-
-Dependências de desenvolvimento:
-- **Adicionado** `webmock` - Para mocking de requisições HTTP em testes
-
-### 🔧 Mudanças Internas
-
-- **Refatoração Arquitetural Completa**: Migração de singleton para arquitetura baseada em cliente
-  - Removida dependência de estado global compartilhado
-  - Cada cliente mantém seu próprio estado isolado e conexão independente
-
-- **Unificação de Componentes**: Consolidação de `Configuration` + `ResourceRegistry` em `Context`
-  - Anteriormente: dois objetos separados gerenciando estado do cliente
-  - Agora: classe `Context` unificada com responsabilidades coesas
-  - Reduz complexidade e melhora manutenibilidade
-
-- **ConfigResolver**: Nova abstração para resolução de configuração
-  - Encapsula lógica de fallback: cliente → global → padrão
-  - Facilita manutenção da retrocompatibilidade
-  - Ponto único de verdade para resolução de config
-
-- **Melhorias na Organização do Código**:
-  - Separação clara entre componentes públicos e internos
-  - Melhor hierarquia de diretórios (`client/` para componentes do cliente)
-  - Tratamento de erros com classes de exceção customizadas e descritivas
-
-- **Stack de Middleware Por Cliente**: Cada cliente gerencia sua própria stack de middleware
-  - Elimina interferência entre clientes diferentes
-  - Permite customização específica por cliente
-
-### 🎯 Caminho de Migração
-
-Para usuários atualizando da v1.x:
-
-#### Passo 1: Atualização Segura
-```bash
-# Atualize a gem
-bundle update drasil
-
-# Rode seus testes - tudo deve continuar funcionando
-bundle exec rspec
-```
-
-**Resultado**: Seu código v1.x continua funcionando com avisos de descontinuação nos logs.
-
-#### Passo 2: Migração Gradual (Recomendado)
-
-**Antes (v1.x - Descontinuado)**:
-```ruby
-# config/initializers/drasil.rb
-Drasil.configure do |config|
-  config.base_url = "https://api.example.com"
-  config.headers = { "Authorization" => "Bearer token" }
-end
-
-# app/models/seller.rb
-class Seller < Drasil::Base
-  uri "sellers/:id"
-end
-
-# Uso
-seller = Seller.find("123")
-```
-
-**Depois (v2.0 - Recomendado)**:
-```ruby
-# app/services/api_client.rb
-class ApiClient
-  def self.instance
-    @instance ||= Drasil::Client.new(
-      base_url: "https://api.example.com",
-      headers: { "Authorization" => "Bearer token" }
-    ).tap do |client|
-      client.register_resource(:sellers, Seller,
-                              parser: SellerParser,
-                              parser_path: "/sellers/*")
-    end
-  end
-end
-
-# app/models/seller.rb
-class Seller < Drasil::Base
-  uri "sellers/:id"
-end
-
-# Uso
-client = ApiClient.instance
-seller = client.sellers.find("123")
-```
+## [2.0.0] - Não lançado
+
+Esta versão troca a configuração global única por **instâncias de cliente**: cada
+`Drasil::Client` tem configuração, conexão, parsers e resources próprios, o que permite usar
+várias APIs, várias versões da mesma API e vários tenants ao mesmo tempo.
+
+`Drasil.configure` continua funcionando, com aviso de descontinuação, e será removido na 3.0.0.
+
+### Mudanças incompatíveis
+
+Leia esta seção antes de atualizar. O código v1.x continua rodando, mas os comportamentos
+abaixo mudaram.
+
+1. **Ruby mínimo 3.2** (era 2.6).
+2. **Timeout e falha de conexão levantam erros do Drasil.** Antes subia
+   `Spyke::ConnectionError`; agora sobe `Drasil::TimeoutError` (a resposta não chegou no
+   `timeout`), `Drasil::ConnectionFailed` (a conexão não abriu, inclui `open_timeout`) ou
+   `Drasil::SSLError`. Todos são `Faraday::Error`. Troque `rescue Spyke::ConnectionError` por
+   essas classes. O `with_fallback` do Spyke continua funcionando.
+3. **O parser mais específico ganha, também no `Drasil.configure`.** Antes ganhava o primeiro
+   padrão registrado que casasse. Com `sellers/:id/balances` e `sellers/:id/balances/history`
+   registrados nessa ordem, a URL de `history` ia para o parser do primeiro; agora vai para o
+   seu. Se você tem dois padrões que casam com a mesma URL, confira o resultado — código que
+   compensava o parser errado pode precisar de ajuste.
+4. **`parser_path` não casa mais no meio de um segmento.** `/users/*` não combina mais com
+   `/usersXYZ` nem `/admin/users_backup`; `/users` não combina mais com `/users_backup`. O
+   casamento continua sendo por prefixo: `/users` segue combinando com `/users/1/posts`.
+5. **`config.include_root_in_json = true` passa a ter efeito.** Na v1.x a flag era ignorada e o
+   corpo saía sempre sem root. Agora ela é aplicada às classes que não estão ligadas a um
+   cliente e que não declararam `include_root_in_json` por conta própria. Para manter o corpo
+   da v1.x, remova a flag ou defina `false`.
+6. **`page(n)` / `per_page(n)` sem configuração** geravam a chave `nil` (`?=2` na URL) e agora
+   usam `:page` / `:per_page`.
+7. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.0, < 3`,
+   `faraday-multipart ~> 1.0`, `activesupport >= 7.0`. Antes só `spyke`, sem restrição.
+
+Diferenças menores de contrato:
+
+- `Drasil::Config.parsers` devolve `{}` em vez de `nil` antes do primeiro `add_parser`.
+- `Drasil::Config.parse` sem padrão correspondente levanta `Drasil::ParserNotFoundError` (que
+  é `StandardError`) em vez de um `StandardError` cru.
+- `find` com id em branco, ou com resposta de sucesso sem dados, levanta
+  `Drasil::RecordNotFound`. A classe herda de `Spyke::ResourceNotFound`, então os `rescue`
+  existentes continuam funcionando.
+- 402 e 429 levantam `Drasil::PaymentRequiredError` e `Drasil::TooManyRequestsError`. As duas
+  herdam de `Drasil::ClientError`, que é o que esses status levantavam antes.
+
+### Adicionado
+
+- **`Drasil::Client`** — cliente isolado, com `base_url`, `headers`, `ssl_options`,
+  `proxy_options`, paginação e `include_root_in_json` por instância.
+  - `register_resource(name, klass, parser:, parser_path:)` e acesso por `client.<name>`.
+  - Bloco de configuração (`add_parser`, `add_middleware`) executado antes de montar a conexão.
+  - **`timeout:` e `open_timeout:`**. Também disponíveis como `config.timeout` /
+    `config.open_timeout` no `Drasil.configure`.
+  - **`name:`**, que identifica o cliente na instrumentação.
+  - **`with_headers(...) { }`** — headers que valem só para as requisições do bloco, isolados
+    por cliente e por thread. Também em `Model.with_headers`.
+  - **Declaração na classe**: `resource` e `parser` em subclasses de `Drasil::Client`,
+    registrados em toda instância.
+- **Ligação direta de classes nomeadas**: `self.drasil_client = client` numa classe-base de
+  resources mantém todas as chamadas `Model.find` e permite um cliente diferente por classe.
+- **`Drasil::Client::Context`** — configuração, parsers, middlewares e resources do cliente.
+- **`Drasil::ConfigResolver`** — resolve configuração na ordem cliente → global → default.
+- **Erros**
+  - `Drasil::Failure`, módulo incluído em toda exceção do Drasil (`rescue Drasil::Failure`).
+  - `status`, `body` (JSON já parseado) e `raw_body` nos erros HTTP.
+  - `Drasil::PaymentRequiredError` (402) e `Drasil::TooManyRequestsError` (429).
+  - `Drasil::RecordNotFound`, `Drasil::ParserNotFoundError`,
+    `Drasil::ResourceNotRegisteredError` e `Drasil::ConfigurationError`.
+- **`Drasil::Result`** — devolvido por `Model.request`, com `status`, `headers`, `success?`,
+  `data` e `metadata`, para ações customizadas.
+- **Instrumentação** — evento `request.drasil` no `ActiveSupport::Notifications`, com
+  `:client`, `:resource`, `:method`, `:path`, `:url` e `:status` (preenchido também em falha).
+- **Paginação** — `each_page(start:, max_pages:)` em relations e classes; `next_page?` aceita
+  `has_more` quando o parser não informa `total_pages`.
+- **`Drasil::Config.reset!`** — limpa a configuração global, útil entre testes.
+- **CI** em GitHub Actions: Ruby 3.2, 3.3 e 3.4, jobs de unit e integration e a suíte do
+  exemplo rodando contra o código do PR.
+
+### Modificado
+
+- `Drasil::Base` resolve conexão e nomes de paginação pelo cliente ao qual a classe está
+  ligada, caindo para a configuração global e depois para o default.
+- `Drasil::JSONParser` aceita `client:` e usa o registro de parsers dele; sem cliente, usa
+  `Drasil::Config`.
+- Configurações de conexão de um cliente (`base_url`, `headers`, `ssl_options`,
+  `proxy_options`, `timeout`, `open_timeout`, middlewares) não podem mais ser alteradas depois
+  que o cliente é construído: levantam `Drasil::ConfigurationError`, em vez de aceitar um valor
+  que a conexão nunca usaria.
+- Registrar o mesmo `parser_path` com um parser diferente levanta `ArgumentError`, em vez de
+  substituir o anterior em silêncio.
+- Registrar um resource com nome que já é método do cliente (`config`, `connection`...)
+  levanta `ArgumentError`, em vez de criar um resource inalcançável.
+- Padrões de URL são compilados uma vez e reutilizados, em vez de a cada resposta.
+- O exemplo em `examples/` foi renomeado para `payments_api_client` e migrado para a API v2.
+
+### Descontinuado
+
+- **`Drasil.configure`** e o uso global de `Drasil::Config`. Use `Drasil::Client.new`. Serão
+  removidos na 3.0.0.
 
-#### Passo 3: Benefícios Adicionais
+### Corrigido
 
-Após migrar, você pode aproveitar novos recursos:
+- `next_page?` levantava `ArgumentError` quando o parser não devolvia `total_pages`.
+- Corpo de resposta vazio (204 e afins) levantava `MultiJson::ParseError`; JSON malformado
+  agora vira `Drasil::ParsingError`.
+- `Drasil.configure` sem `headers` levantava `NoMethodError`.
+- `Drasil::Config.add_middleware` levantava `NoMethodError` em toda chamada.
+- `.byebug_history` era versionado e publicado junto com a gem.
 
-```ruby
-# Múltiplos clientes simultâneos
-payments_client = Drasil::Client.new(base_url: "https://api.payment-provider.com")
-storefront_client = Drasil::Client.new(base_url: "https://api.store-platform.com")
-
-# Diferentes versões da mesma API
-api_v1 = Drasil::Client.new(base_url: "https://api.example.com/v1")
-api_v2 = Drasil::Client.new(base_url: "https://api.example.com/v2")
-
-# Multi-tenancy com clientes isolados
-tenant_clients = tenants.map do |tenant|
-  Drasil::Client.new(
-    base_url: tenant.api_url,
-    headers: { "X-Tenant-ID" => tenant.id }
-  )
-end
-```
+### Removido
 
-#### Passo 4: Cronograma de Suporte
+- Nada da API pública da v1.x foi removido.
 
-- **v2.0.x**: Suporte completo para API v1.x com avisos de descontinuação
-- **v2.x.x**: API v1.x continuará funcionando durante toda a série v2
-- **v3.0.0**: API v1.x será removida (data a ser anunciada)
+## [1.0.3] - 2026-01-21
 
-#### Recursos de Ajuda
+### Adicionado
 
-- **Avisos de Descontinuação**: Incluem exemplos de código de migração
-- **README**: Seção dedicada ao guia de migração
-- **Testes**: Suite de testes de retrocompatibilidade garante que nada quebra
+- Classes `Drasil::ClientError` e `Drasil::ServerError`, que o middleware de erro referenciava
+  sem que existissem.
+- Testes para `ProxyAuthError` e `RequestTimeoutError`.
 
-### 📝 Notas da Release
+## [1.0.2] - 2025-11-04
 
-Esta é uma **release major** que representa uma evolução significativa da arquitetura do Drasil, mas foi projetada para ser **100% retrocompatível** com código v1.x.
-
-**Por que uma versão major?**
-- Introduz mudança arquitetural fundamental (singleton → client-based)
-- Depreca API global `Drasil.configure`
-- Estabelece nova direção para o futuro da gem
-
-**Por que é seguro atualizar?**
-- Todo código v1.x continua funcionando sem modificações
-- Avisos de descontinuação são informativos, não bloqueantes
-- Suite completa de testes de retrocompatibilidade
-- Documentação abrangente de migração
-
-**Próximos Passos:**
-- Coletar feedback da comunidade sobre a nova API
-- Melhorar documentação baseado em casos de uso reais
-- Considerar features adicionais para v2.1.0 (cache, retry, circuit breaker)
-- Planejar timeline de remoção da API v1.x (v3.0.0)
-
-**Motivação:**
-Esta refatoração foi motivada por necessidades reais de produção no ecossistema Reserva INK:
-- Necessidade de múltiplos clientes de API rodando simultaneamente
-- Problemas de thread-safety com singleton global
-- Dificuldade em testar código com estado global compartilhado
-- Requisitos de multi-tenancy com credenciais isoladas por tenant
-
----
-
-## [1.0.2] - 2025-03-06
-
-### 🐛 Correções de Bugs
-
-- Adicionadas classes de resposta de erro ausentes (`ClientError` e `ServerError`)
-- Adicionados testes para `ProxyAuthError` e `RequestTimeoutError`
-
-### 📚 Documentação
-
-- Melhorada documentação de tratamento de erros
-- Adicionados exemplos para todas as classes de erro
-
----
-
-## [1.0.1] - 2025-02-15
-
-### ✨ Adicionado
-
-- Suporte a configuração de proxy via `proxy_options`
-- Suporte a configuração SSL/TLS via `ssl_options`
-- Classes de erro abrangentes para todos os códigos de status HTTP
-
-### 🐛 Correções de Bugs
-
-- Corrigidos problemas de validação de certificado SSL
-- Melhoradas mensagens de erro para falhas de conexão
-
-### 📚 Documentação
-
-- Adicionados exemplos de configuração SSL/TLS
-- Adicionado guia de configuração de proxy
-- Melhorada documentação de tratamento de erros
-
----
-
-## [1.0.0] - 2025-01-10
-
-### 🎉 Lançamento Inicial
-
-- Interface similar ao ActiveRecord para clientes de API
-- Construído sobre Spyke e Faraday
-- Sistema de parser customizado para transformação de respostas
-- Suporte a paginação
-- Tratamento de erros para códigos de status HTTP
-- Configuração global via `Drasil.configure`
-- Utilitários de criação de recursos e parsers
-
-### ✨ Funcionalidades
-
-- `Drasil::Base` - Classe base para recursos de API
-- `Drasil::Parser` - Classe base para parsers de resposta
-- `Drasil::Config` - Singleton de configuração global
-- Helpers de paginação: `page()`, `per_page()`, `total_pages`, `next_page?`
-- Classes de erro abrangentes para códigos de status HTTP
-
-### 📚 Documentação
-
-- README inicial com instruções de configuração
-- Guia de criação de parsers
-- Guia de criação de recursos
-- Guia de testes com WebMock
-
----
-
-## Legenda
-
-- 🎉 Mudanças Importantes
-- ✨ Adicionado
-- 🔄 Modificado
-- ⚠️ Descontinuado
-- 🐛 Correções de Bugs
-- 🚀 Performance
-- 📚 Documentação
-- 🧪 Testes
-- 💔 Mudanças Incompatíveis
-- 🔧 Mudanças Internas
-
----
-
-**Nota**: Para guias de migração detalhados e exemplos, consulte o [README](README.md).
+### Adicionado
+
+- Configuração de SSL/TLS (`ssl_options`) e de proxy (`proxy_options`).
+- Melhorias nos templates e no sistema de instalação.
+
+### Modificado
+
+- `frozen_string_literal` nos arquivos da gem.
+
+## [1.0.1] - 2025-09-15
+
+### Corrigido
+
+- Importação das rake tasks.
+- Compatibilidade com Rails.
+
+## [1.0.0] - 2025-09-15
+
+- Lançamento inicial: `Drasil.configure`, `Drasil::Base` sobre o Spyke, parsers por padrão de
+  URL, paginação e classes de erro por status HTTP.

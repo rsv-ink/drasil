@@ -38,18 +38,22 @@ module Drasil
     # PUT, PATCH e DELETE num registro sem id iriam para o caminho da coleção:
     # com `users/(:id)`, `User.destroy(nil)` viraria `DELETE /users`. Um resource
     # sem a chave primária na `uri` (um singleton, como `profile`) não é afetado.
+    # Numa ação com caminho em String, vale a chave primária desse caminho.
     %i[put patch delete].each do |verb|
       define_method(verb) do |action = nil, params = {}|
-        ensure_member_path!(verb) unless action.is_a?(String)
+        ensure_member_path!(verb, action)
         super(action, params)
       end
     end
 
     private
 
-    def ensure_member_path!(verb)
-      return unless self.class.blank_id?(id) && uri&.variables&.include?(self.class.primary_key.to_sym)
-      return if self.class.method_for(:create) == verb
+    def ensure_member_path!(verb, action)
+      custom_path = action.is_a?(String)
+      path = custom_path ? Spyke::Path.new(action) : uri
+      return unless self.class.blank_id?(id) && path&.variables&.include?(self.class.primary_key.to_sym)
+      # O `save` de um registro novo pode usar PUT, mas nunca passa um caminho.
+      return if !custom_path && self.class.method_for(:create) == verb
 
       resource = self.class.name || self.class.superclass.name
       raise Drasil::RecordNotFound, "Couldn't #{verb.to_s.upcase} #{resource} without an id"

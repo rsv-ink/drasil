@@ -115,6 +115,36 @@ RSpec.describe 'Security' do
       nothing_sent
     end
 
+    it 'never reach the collection through a custom action path' do
+      upsert = Class.new(TestApi::User) do
+        method_for :create, :put
+        def self.name = 'Upsert'
+      end
+
+      [nil, '', ' ', [], [''], [nil], { a: nil }].each do |blank|
+        ['users/:id', 'users/(:id)', '/users/:id/activate'].each do |path|
+          %i[put patch delete].each do |verb|
+            expect { TestApi::User.new(id: blank).public_send(verb, path) }
+              .to raise_error(Drasil::RecordNotFound, "Couldn't #{verb.upcase} TestApi::User without an id")
+          end
+          expect { upsert.new(id: blank).put(path) }.to raise_error(Drasil::RecordNotFound)
+        end
+      end
+      nothing_sent
+    end
+
+    it 'keep custom action paths that have an id or do not use it' do
+      stub_request(:any, %r{\Ahttps://api\.example\.com/}).to_return(json(data: {}))
+
+      TestApi::User.new(id: 1).delete('users/:id')
+      TestApi::User.new(id: 1).put('users/:id/activate')
+      TestApi::User.new.delete('sessions/current')
+
+      expect(a_request(:delete, api('/users/1'))).to have_been_made
+      expect(a_request(:put, api('/users/1/activate'))).to have_been_made
+      expect(a_request(:delete, api('/sessions/current'))).to have_been_made
+    end
+
     it 'do not mistake a uri variable that only starts with the primary key for the id' do
       profile = Class.new(TestApi::Base) do
         uri 'users/:identity/profile'

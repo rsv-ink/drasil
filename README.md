@@ -143,7 +143,8 @@ end
   `Drasil::Error` dizendo o que falta.
 - `destroy`, `put`, `patch` e `delete` num registro sem id levantam `Drasil::RecordNotFound`, em
   vez de ir para o caminho da coleção. Um resource sem a chave primária na `uri` (um singleton,
-  `uri "profile"`) não é afetado.
+  `uri "profile"`) não é afetado. Numa ação com caminho explícito (`delete("users/:id")`), vale o
+  mesmo quando esse caminho tem a chave primária.
 - O corpo das requisições sai **sem root** (`{"name":"Ana"}`). Se a API espera root, declare
   na classe: `include_root_in_json true` (usa o nome da classe) ou `include_root_in_json :author`.
 - Associações usam o cliente da classe associada. Se ela estiver ligada a outro cliente, a

@@ -50,7 +50,8 @@ abaixo mudaram.
 11. **`base_url` com `usuario:senha@` é recusada** em `Drasil::Client.new`. Mande a credencial
     em `headers`.
 12. **`destroy`, `put`, `patch` e `delete` num registro sem id levantam `Drasil::RecordNotFound`**
-    quando a `uri` da classe tem a chave primária. Antes iam para o caminho da coleção
+    quando a `uri` da classe, ou o caminho explícito da ação (`delete("users/:id")`), tem a chave
+    primária. Antes iam para o caminho da coleção
     (`User.destroy(nil)` mandava `DELETE /users`).
 13. **Classe de resource sem nome, ligada a um cliente, levanta `Drasil::Error`.** Classe sem
     cliente, num processo sem `Drasil.configure`, também (antes era `NoMethodError`).

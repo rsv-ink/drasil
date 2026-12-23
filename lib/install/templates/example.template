@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 module {{GEM_MODULE}}
-  class Example < Drasil::Base
-    has_one :resource, "/resources/:id"
-    has_many :resources, "/resources"
+  module Resources
+    class Example < Base
+      uri "examples/(:id)"
 
-    attributes :id, :name, :email, :created_at, :updated_at
+      attributes :id, :name, :created_at, :updated_at
+    end
   end
 end

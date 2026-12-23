@@ -6,3 +6,13 @@
 /pkg/
 /spec/reports/
 /tmp/
+/gemfiles/*.lock
+
+# Credenciais nunca entram no repositório
+.env
+.env.*
+*.pem
+*.key
+
+# Debug session history
+.byebug_history

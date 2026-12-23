@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# Roda a suíte com o Faraday mais antigo que o gemspec aceita. Manter igual ao
+# piso de `faraday` em drasil.gemspec.
+source "https://rubygems.org"
+
+gemspec path: ".."
+
+gem "faraday", "2.7.10"

@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+require "drasil"
+
+require "{{GEM_NAMESPACE}}/parsers/default_parser"
+require "{{GEM_NAMESPACE}}/resources/base"
+require "{{GEM_NAMESPACE}}/resources/example"
+
+module {{GEM_MODULE}}
+  class << self
+    # O cliente desta API, depois de `configure`.
+    attr_reader :client
+
+    # Chame uma vez, no boot da aplicação. O cliente vale para o processo
+    # inteiro: não chame de novo por requisição para trocar de credencial
+    # (use `client.with_headers` para isso).
+    #
+    #   {{GEM_MODULE}}.configure(
+    #     base_url: ENV.fetch("{{GEM_ENV}}_BASE_URL"),
+    #     headers: { "Authorization" => "Bearer #{ENV.fetch("{{GEM_ENV}}_API_KEY")}" }
+    #   )
+    #
+    # Não escreva a credencial no código: leia de variável de ambiente ou do
+    # cofre de segredos da aplicação.
+    def configure(base_url:, headers: {}, **options)
+      @client = Drasil::Client.new(
+        name: :{{GEM_NAMESPACE}},
+        base_url: base_url,
+        headers: headers,
+        # Sem timeout, uma API lenta prende a thread pelo padrão do adapter (60 s).
+        # `timeout` vale para cada leitura do socket, não para a requisição
+        # inteira: quem precisa de um teto total põe o próprio prazo por fora.
+        open_timeout: 5,
+        timeout: 20,
+        default_parser: Parsers::DefaultParser,
+        **options
+      )
+
+      # Respostas com formato próprio ganham um parser por caminho:
+      #
+      #   @client.add_parser "examples/:id/history", Parsers::HistoryParser
+
+      Resources::Base.drasil_client = @client
+    end
+  end
+end

@@ -2,7 +2,5 @@
 
 source "https://rubygems.org"
 
-# Specify your gem's dependencies in drasil.gemspec
+# As dependências ficam no drasil.gemspec.
 gemspec
-
-gem "rake", "~> 13.0"

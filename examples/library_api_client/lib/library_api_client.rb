@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require_relative "library_api_client/version"
+
+require "drasil"
+
+require "library_api_client/parsers/default_parser"
+require "library_api_client/resources/base"
+require "library_api_client/resources/author"
+
+module LibraryApiClient
+  class << self
+    attr_reader :client
+
+    # Chame uma vez, no boot da aplicação. A credencial vem de fora do código:
+    #
+    #   LibraryApiClient.configure(
+    #     base_url: ENV.fetch("LIBRARY_API_BASE_URL"),
+    #     token: ENV.fetch("LIBRARY_API_TOKEN")
+    #   )
+    def configure(base_url:, token:, **options)
+      @client = Drasil::Client.new(
+        name: :library_api,
+        base_url: base_url,
+        headers: { "Authorization" => "Bearer #{token}" },
+        open_timeout: 5,
+        timeout: 20,
+        per_page_query_name: :limit,
+        default_parser: Parsers::DefaultParser,
+        **options
+      )
+
+      Resources::Base.drasil_client = @client
+    end
+  end
+end

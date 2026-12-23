@@ -1,70 +1,53 @@
+# frozen_string_literal: true
+
 require 'fileutils'
 
-templates_folder = ARGV[0]
+# Gera, no diretório atual, o esqueleto de um cliente de API sobre o Drasil.
+install_folder = ARGV[0] or abort('usage: install.rb <install folder>')
 
-print "Enter gem namespace (ex: my_gem): "
-gem_namespace = $stdin.gets.chomp
-module_name   = gem_namespace.split('_').map(&:capitalize).join('')
+print 'Enter gem namespace (ex: my_gem): '
+gem_namespace = $stdin.gets.to_s.strip
 
-puts "Add parsers folder"
-FileUtils.mkdir_p("lib/#{gem_namespace}/parsers")
+# O namespace vira caminho de arquivo e nome de módulo: só snake_case.
+unless gem_namespace.match?(/\A[a-z][a-z0-9_]*\z/)
+  abort("Invalid namespace #{gem_namespace.inspect}: use snake_case letters, digits and underscores (ex: my_gem)")
+end
 
-puts "Add base parser"
-source_file_path = File.join(templates_folder, "templates", "default_parser.template")
-destination_file_path = "lib/#{gem_namespace}/parsers/default_parser.rb"
+module_name = gem_namespace.split('_').map(&:capitalize).join
+replacements = {
+  '{{GEM_MODULE}}' => module_name,
+  '{{GEM_NAMESPACE}}' => gem_namespace,
+  '{{GEM_ENV}}' => gem_namespace.upcase
+}
 
-# Read template and replace placeholder
-template_contents = File.read(source_file_path)
-final_contents = template_contents.gsub("{{GEM_MODULE}}", module_name)
+# Cria o arquivo só se nada existir no caminho. EXCL não segue link simbólico
+# nem sobrescreve: um link deixado no destino não leva a escrita para fora.
+write_new = lambda do |destination, contents|
+  FileUtils.mkdir_p(File.dirname(destination))
+  File.open(destination, File::WRONLY | File::CREAT | File::EXCL, 0o644) { |file| file.write(contents) }
+  puts "Add #{destination}"
+rescue Errno::EEXIST
+  puts "Skip #{destination} (already exists)"
+end
 
-# Write the final contents to destination
-File.open(destination_file_path, "w") { |file| file.write(final_contents) }
+render = lambda do |template, destination|
+  contents = File.read(File.join(install_folder, 'templates', template))
+  replacements.each { |placeholder, value| contents = contents.gsub(placeholder, value) }
+  write_new.call(destination, contents)
+end
 
-puts "Add resources folder"
-FileUtils.mkdir_p("lib/#{gem_namespace}/resources")
-source_file_path = File.join(templates_folder, "templates", "example.template")
-destination_file_path = "lib/#{gem_namespace}/resources/example.rb"
+copy = lambda do |source, destination|
+  write_new.call(destination, File.binread(File.join(install_folder, source)))
+end
 
-# Read template and replace placeholder
-template_contents = File.read(source_file_path)
-final_contents = template_contents.gsub("{{GEM_MODULE}}", module_name)
+render.call('gem_name.template', "lib/#{gem_namespace}.rb")
+render.call('default_parser.template', "lib/#{gem_namespace}/parsers/default_parser.rb")
+render.call('base.template', "lib/#{gem_namespace}/resources/base.rb")
+render.call('example.template', "lib/#{gem_namespace}/resources/example.rb")
+render.call('spec_helper.template', 'spec/spec_helper.rb')
 
-# Write the final contents to destination
-File.open(destination_file_path, "w") { |file| file.write(final_contents) }
+copy.call('match_fixture.rb', 'spec/support/match_fixture.rb')
+copy.call('mock_helper.rb', 'spec/support/mock_helper.rb')
+copy.call('.rspec', '.rspec')
 
-puts "Add #{gem_namespace}.rb"
-FileUtils.copy(File.join(templates_folder, "gem_name.rb"), "lib/#{gem_namespace}.rb")
-
-puts "Add spec folder"
-FileUtils.mkdir_p("spec/#{gem_namespace}")
-
-puts "Add spec_helper.rb"
-FileUtils.copy(File.join(templates_folder, "spec_helper.rb"), "spec/spec_helper.rb")
-
-# Add require "gem_namespace" to spec_helper.rb
-# Read the contents of the destination file
-destination_file_path = "spec/spec_helper.rb"
-contents = File.read(destination_file_path)
-
-module_declaration = "require \"#{gem_namespace}\"\n"
-contents.gsub!("require \"webmock/rspec", module_declaration + "require \"webmock/rspec")
-
-File.open(destination_file_path, "w") { |file| file.write(contents) }
-
-puts "Create fixtures folder"
-FileUtils.mkdir_p("spec/fixtures")
-
-puts "Create resources folder"
-FileUtils.mkdir_p("spec/resources")
-
-puts "Create support folder"
-FileUtils.mkdir_p("spec/support")
-
-puts "Copy match_fixture"
-FileUtils.copy(File.join(templates_folder, "match_fixture.rb"), "spec/support/match_fixture.rb")
-
-puts "Copy mock_helper"
-FileUtils.copy(File.join(templates_folder, "mock_helper.rb"), "spec/support/mock_helper.rb")
-
-puts "Copy .rspec"
-FileUtils.copy(File.join(templates_folder, ".rspec"), ".rspec")
+%w[spec/fixtures spec/resources].each { |folder| FileUtils.mkdir_p(folder) }

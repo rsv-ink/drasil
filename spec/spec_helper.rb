@@ -1,6 +1,20 @@
-require "drasil"
+require 'drasil'
+require 'webmock/rspec'
+
+WebMock.disable_net_connect!(allow_localhost: true)
+
+# Load support files
+Dir[File.join(__dir__, 'support', '**', '*.rb')].each { |f| require f }
 
 RSpec.configure do |config|
+  # Include helpers
+
+  # Drasil::Config is a global singleton and Drasil::Base holds process-wide
+  # state, so each example starts from a clean slate.
+  config.after do
+    Drasil::Config.reset!
+  end
+
   config.expect_with :rspec do |expectations|
     expectations.include_chain_clauses_in_custom_matcher_descriptions = true
   end

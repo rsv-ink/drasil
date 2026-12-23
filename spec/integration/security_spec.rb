@@ -94,7 +94,7 @@ RSpec.describe 'Security' do
 
   describe 'member operations without an id' do
     it 'never reach the collection' do
-      [nil, '', ' ', false, []].each do |blank|
+      [nil, '', ' ', false, [], [''], [nil], { a: nil }].each do |blank|
         expect { TestApi::User.destroy(blank) }
           .to raise_error(Drasil::RecordNotFound, "Couldn't DELETE TestApi::User without an id")
         expect { TestApi::User.new(id: blank).destroy }.to raise_error(Drasil::RecordNotFound)
@@ -103,6 +103,30 @@ RSpec.describe 'Security' do
         expect { TestApi::User.new(id: 7).posts.new(id: blank).destroy }.to raise_error(Drasil::RecordNotFound)
       end
       nothing_sent
+    end
+
+    it 'never turn a find or a save into a collection request' do
+      [[''], [nil], { a: nil }].each do |blank|
+        expect { TestApi::User.find(blank) }
+          .to raise_error(Drasil::RecordNotFound, "Couldn't find TestApi::User without an id")
+        expect { TestApi::User.new(id: 7).posts.find(blank) }.to raise_error(Drasil::RecordNotFound)
+        expect { TestApi::User.new(id: blank, name: 'x').save }.to raise_error(Drasil::RecordNotFound)
+      end
+      nothing_sent
+    end
+
+    it 'do not mistake a uri variable that only starts with the primary key for the id' do
+      profile = Class.new(TestApi::Base) do
+        uri 'users/:identity/profile'
+        def self.name = 'Profile'
+      end
+      stub_request(:any, api('/users/z/profile')).to_return(json(data: { name: 'a' }))
+
+      profile.new(identity: 'z', name: 'a').put
+      profile.new(identity: 'z').delete
+
+      expect(a_request(:put, api('/users/z/profile'))).to have_been_made
+      expect(a_request(:delete, api('/users/z/profile'))).to have_been_made
     end
 
     it 'still create with POST, update with PUT and reach a resource that has no id in its uri' do
@@ -123,6 +147,17 @@ RSpec.describe 'Security' do
       expect(a_request(:delete, api('/users/1'))).to have_been_made
       expect(a_request(:put, api('/profile'))).to have_been_made
       expect(a_request(:delete, api('/profile'))).to have_been_made
+    end
+  end
+
+  describe 'accepted verbs' do
+    Drasil::Base::HTTP_METHODS.each do |verb|
+      it "sends #{verb.upcase}" do
+        stub_request(verb, api('/users')).to_return(status: 204)
+
+        expect(TestApi::User.request(verb, 'users').status).to eq(204)
+        expect(a_request(verb, api('/users'))).to have_been_made
+      end
     end
   end
 

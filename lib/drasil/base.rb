@@ -48,7 +48,7 @@ module Drasil
     private
 
     def ensure_member_path!(verb)
-      return unless id.blank? && @uri_template.to_s.include?(":#{self.class.primary_key}")
+      return unless self.class.blank_id?(id) && uri&.variables&.include?(self.class.primary_key.to_sym)
       return if self.class.method_for(:create) == verb
 
       resource = self.class.name || self.class.superclass.name
@@ -72,14 +72,27 @@ module Drasil
       #   with no data. Still a Spyke::ResourceNotFound, as before.
       # @raise [Drasil::ResourceNotFound] when the API answers 404
       def find(id = nil, &block)
-        super
+        super(blank_id?(id) ? nil : id, &block)
       rescue Spyke::ResourceNotFound => e
         raise if e.is_a?(Drasil::RecordNotFound)
 
         resource = name || superclass.name
-        raise Drasil::RecordNotFound, "Couldn't find #{resource} without an id" if id.blank?
+        raise Drasil::RecordNotFound, "Couldn't find #{resource} without an id" if blank_id?(id)
 
         raise Drasil::RecordNotFound, "Couldn't find #{resource} with id=#{id}: the response had no data"
+      end
+
+      # Uma lista ou hash só com valores vazios também não identifica registro:
+      # `[""]` (o `params[:id]` de `?id[]=`) some ao expandir a `uri`, e sobraria
+      # o caminho da coleção.
+      #
+      # @api private
+      def blank_id?(id)
+        case id
+        when Hash then id.values.all? { |value| blank_id?(value) }
+        when Array then id.all? { |value| blank_id?(value) }
+        else id.blank?
+        end
       end
 
       # Performs a request and returns its {Drasil::Result}
@@ -189,7 +202,9 @@ module Drasil
 
         extra_headers = RequestHeaders.for(active_connection)
 
-        active_connection.public_send(method) do |request|
+        # `run_request`, e não `public_send(method)`: na conexão do Faraday,
+        # `options` é o accessor de configuração, não o verbo.
+        active_connection.run_request(method, nil, nil, nil) do |request|
           if method == :get
             path, params = merge_query_params(path, params)
             request.url path, params

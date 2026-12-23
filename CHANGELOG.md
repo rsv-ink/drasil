@@ -5,7 +5,7 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - Não lançado
+## [2.0.0] - 2026-12-23
 
 Esta versão troca a configuração global única por **instâncias de cliente**: cada
 `Drasil::Client` tem conexão, credenciais, timeouts e parsers próprios, e os resources são
@@ -58,7 +58,7 @@ abaixo mudaram.
 14. **Respostas 3xx levantam `Drasil::RedirectError`.** Antes um redirecionamento era tratado
     como sucesso: um `destroy` respondido com 302 voltava sem erro, como se tivesse apagado.
     Redirecionamentos continuam não sendo seguidos.
-15. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.0, < 3`,
+15. **Dependências de runtime declaradas:** `spyke ~> 7.2`, `faraday >= 2.7.10, < 3`,
     `faraday-multipart ~> 1.0`, `activesupport >= 7.0`, `json >= 2.3`. Antes só `spyke`, sem
     restrição. O JSON é decodificado pela biblioteca padrão; `multi_json` não é mais usado.
 
